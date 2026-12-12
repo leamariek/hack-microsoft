@@ -33,7 +33,7 @@ def check_mission(order: dict, facts: dict, policy: dict | None = None, qualifie
     cost = float(order.get("est_cost_usd") or 0)
     if cost <= 0:
         return "rejected", "no cost estimate"
-    if facts.get("spent", 0) + cost > p["spend_cap_usd"]:
+    if p.get("spend_cap_usd") is not None and facts.get("spent", 0) + cost > p["spend_cap_usd"]:
         return "rejected", f"spend {facts.get('spent', 0) + cost:,.0f} would pass the cap {p['spend_cap_usd']:,.0f}"
     if facts.get("cash", 0) - cost < p["cash_floor_usd"]:
         return "rejected", f"cash after order {facts.get('cash', 0) - cost:,.0f} below floor {p['cash_floor_usd']:,.0f}"

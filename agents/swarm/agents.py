@@ -135,7 +135,8 @@ def _money(mdb, client, db):
     p, s, pol = cx.pulse(mdb), cx.standing(client), guard.load("policy.json")
     cash = p.get("cash") or s.get("cash") or 0.0
     spent = store.kv_get(db, "spent_by_swarm", 0.0)
-    avail = max(0.0, min(pol["spend_cap_usd"] - spent, cash - pol["cash_floor_usd"]))
+    cap = pol.get("spend_cap_usd")
+    avail = max(0.0, min(cap - spent if cap is not None else float("inf"), cash - pol["cash_floor_usd"]))
     return {"cash": cash, "debt": p.get("credit_debt", 0.0), "spent_by_swarm": spent, "available_usd": round(avail),
             "standing": s, "policy": pol, "ticks_left": max(0, 10080 - (p.get("tick") or 0)),
             "ticks_to_finals_1630": store.kv_get(db, "ticks_to_finals", None)}
