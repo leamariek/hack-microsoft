@@ -1,0 +1,17 @@
+# Secrets: team token, API keys, Durable token (never commit)
+.mcp.json
+.env
+.env.*
+*.token
+
+# Match data and local state
+*.db
+*.db-wal
+*.db-shm
+logs/
+spacerace-docs/
+
+# Python / Node
+__pycache__/
+.venv/
+node_modules/
