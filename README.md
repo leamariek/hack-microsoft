@@ -48,7 +48,7 @@ Agents propose, the guard enforces, the executor sends. No agent sends a game ac
 - `pool.py`: the steward pool. Hundreds of stewards in one process, 20 model calls at a time. Switch on with `SWARM_STEWARDS=1`.
 - `durable.py`: every mission, asset and agent decision is a journaled workflow in `journal.db`. A mission step completes only on its receipt, an agent decision runs exactly once across restarts, and rows mirror to the Durable Intelligence API once `DURABLE_API_URL` and `DURABLE_API_TOKEN` are in `.env`.
 - Flight-software agent: `.claude/agents/flight-software.md` with the skill `.claude/skills/qualify-vehicle/`, started headless by `fs_runner.py` when `SWARM_AGENT_EFFORT` is set. Its only paid call is `stand.py`, which enforces the stand budget and writes `qualified.json`.
-- Tests: `python3 -m unittest agents/swarm/test_swarm.py agents/swarm/test_pool_durable.py`.
+- Tests: `python3 -m unittest agents/swarm/test_swarm.py` (guard envelope, policy lock, steward authority, exactly-once decisions, receipt-only mission steps).
 
 ## Policy (Lea's envelope, `agents/swarm/policy.json`)
 
