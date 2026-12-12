@@ -1,0 +1,49 @@
+{
+ "blueprint": "geo4_mk1",
+ "company": "Star Flex",
+ "pad": "earth_punta_arenas",
+ "azimuth_deg": 90.0,
+ "payload_t": 7.8,
+ "program": "martin/design/ascent_g4.py",
+ "program_sha256": "f8c0df6e8260f514b011f322cadd31ab636e4d59cecb7b17e74a058175b01b02",
+ "twin": "martin/design/physics_ext.py (lat -53.164, elev 38)",
+ "stages": [
+  [
+   "A",
+   "methalox",
+   650,
+   18,
+   1000,
+   16
+  ],
+  [
+   "B",
+   "hydrolox",
+   320,
+   6,
+   1000,
+   120
+  ],
+  [
+   "C",
+   "hydrolox",
+   150,
+   3,
+   600,
+   120
+  ],
+  [
+   "D",
+   "hydrolox",
+   80,
+   2,
+   300,
+   120
+  ]
+ ],
+ "seeds": 50,
+ "passed": 50,
+ "min_leftover_t": 62.84,
+ "worst_post_orbit_dv_ms": 6697,
+ "server_geo_cost_ms": 6230
+}

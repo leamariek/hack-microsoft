@@ -102,7 +102,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--db", default=str(Path(__file__).resolve().parent / "match.db"))
+    ap.add_argument("--db", default=os.environ.get("SPACERACE_DB") or str(Path(__file__).resolve().parent / "match.db"))
     a = ap.parse_args()
     srv = make_server(a.db, a.host, a.port)
     print(f"status on http://{a.host}:{a.port}/status", flush=True)

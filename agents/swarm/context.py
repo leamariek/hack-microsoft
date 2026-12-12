@@ -77,7 +77,8 @@ def market(client) -> dict:
 def standing(client) -> dict:
     lb = client._request("GET", "/v1/leaderboard", retry=True)
     rows = lb.get("leaderboard") or lb.get("rankings") or []
-    me = next((r for r in rows if r.get("score", {}).get("name") == "Star Fleet"), None)
+    cid = client.whoami().get("company_id")      # the company whose token we hold
+    me = next((r for r in rows if r.get("score", {}).get("company_id") == cid), None)
     idle = sum(1 for r in rows if not r["score"].get("earth_orbit_achieved"))
     s = (me or {}).get("score", {})
     return {"tick": lb.get("tick"), "teams": len(rows), "rank": (me or {}).get("rank"), "nev": s.get("net_economic_value"),

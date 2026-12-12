@@ -27,7 +27,7 @@ import os  # noqa: E402
 THRESHOLD = float(os.environ.get("KEEPER_THRESHOLD", "0.90"))
 COOLDOWN = int(os.environ.get("KEEPER_COOLDOWN", "5"))
 KEY_PREFIX = os.environ.get("KEEPER_KEY_PREFIX", "keeper")
-TENDER_PREFIX = "repair_tender"
+TENDER_PREFIX = os.environ.get("KEEPER_TENDER_PREFIX", "repair_tender")  # any assembly with a fabricator or shipyard core can repair
 LOG = ROOT / "logs" / "keeper.log"
 
 

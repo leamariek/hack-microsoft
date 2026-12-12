@@ -6,6 +6,12 @@
         "leo_return"
       ],
       "evidence": "agents/swarm/evidence/stand-bp_starter_lifter_mk1-1797113125.json"
+    },
+    "bp-44935": {
+      "to": [
+        "geo_ring"
+      ],
+      "evidence": "agents/swarm/evidence/stand-bp-44935-1797115346.json"
     }
   },
   "programs": {
@@ -15,9 +21,16 @@
       "file": "flight/ascent/ascent_v1b.py",
       "sha256": "562744e18ca84919e1135eba3797f27139b69be83e6f4c5de407bc76ea935d4c",
       "evidence": "agents/swarm/evidence/stand-bp_starter_lifter_mk1-1797113125.json"
+    },
+    "ascent_g4": {
+      "phase": "ascent",
+      "vehicle": "bp-44935",
+      "file": "martin/design/ascent_g4.py",
+      "sha256": "f8c0df6e8260f514b011f322cadd31ab636e4d59cecb7b17e74a058175b01b02",
+      "evidence": "agents/swarm/evidence/stand-bp-44935-1797115346.json"
     }
   },
-  "stand_runs_used": 4,
+  "stand_runs_used": 5,
   "autonomy": {
     "compute_sat_autonomy_v5": {
       "file": "payload/survive/step_site_v5.py",

@@ -24,6 +24,7 @@ sys.path.insert(0, str(HERE))
 import agents  # noqa: E402
 import context as cx  # noqa: E402
 import fs_runner  # noqa: E402
+import orchestrator  # noqa: E402
 import guard  # noqa: E402
 import llm  # noqa: E402
 import store  # noqa: E402
@@ -46,7 +47,7 @@ def stewards_pass(db, mdb, client, tick):
     return {"summary": f"{len(done)} stewards decided, {mirror['pending']} journal rows waiting for Durable"} if done else None
 
 
-ORDER = [("sentinel", agents.sentinel, 40), ("post_mortem", agents.post_mortem, 5), ("treasurer", agents.treasurer, 100),
+ORDER = [("orchestrator", orchestrator.orchestrate, 1), ("sentinel", agents.sentinel, 40), ("post_mortem", agents.post_mortem, 5), ("treasurer", agents.treasurer, 100),
          ("planner", agents.planner, 50), ("flight_software", agents.flight_software, 25),
          ("flight_software_run", fs_runner.flight_software_run, 4), ("stewards", stewards_pass, 2)]
 
@@ -113,7 +114,7 @@ def main(argv) -> int:
             one_pass(db, mdb, client)
         except Exception as e:
             log("pass_error", error=f"{type(e).__name__}: {e}"[:300])
-        time.sleep(10)
+        time.sleep(2)
 
 
 if __name__ == "__main__":
