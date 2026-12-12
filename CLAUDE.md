@@ -8,13 +8,13 @@ State, services and rules: README.md. Goal and path: PLAN.md. Event docs: https:
 - Never run `git push` unless Lea asks in the current conversation.
 - No em-dashes in prose or comments.
 - Server keeps only a short ring of recent ticks: every ingestor persists the full stream (SQLite WAL keyed by `(stream_epoch, seq)`).
-- Read `./spacerace-docs/` (PROTOCOL_ICD, PHYSICS_SPEC, FLIGHT_VM_SPEC) before writing ground or flight code.
-- Run `python3 flight/ascent/lint_vm.py <file>.py step` and the local twin before paying for a HITL stand run ($2,000).
+- Read `spacerace-docs/live/SKILL.md` (the server's only current spec) and the Flight facts in README.md before writing ground or flight code. Refetch the spec before every flight.
+- Lint (`python3 martin/tools/lint_vm.py <file> step`), pass 50 seeds on the twin, then one paid stand run ($2,000) right before every launch.
+- Never budget a transfer from our own solver: use the server's measured cost.
 
 ## Host requirements (binding, from SKILL.md and the Discord rules channel)
 
-- Do not play the simulation through an interactive chat or tool-call loop. Live operations run from our own persistent ground segment (ingestor, database, control daemon). A person or session may approve a mission; the daemon sends it.
-- The hosted `/mcp` endpoint is for development and inspection only, never for live operations.
+- Spec v18.3 allows operating the company through the `spacerace` MCP server. Spending actions still go through our daemons (`ground/cycle.py`, `tanker.py`, `transfer.py`): they hold the keys, gates and receipts checks.
 - Never attack, probe, flood or interfere with competition infrastructure, partner APIs or other teams' systems, and never bypass rate limits or security controls. Respect `429` and `Retry-After`.
 - Never share the team token or any key in a public channel, and never impersonate another team.
 - Team size up to 5; ours is Lea and Martin.
@@ -24,7 +24,8 @@ State, services and rules: README.md. Goal and path: PLAN.md. Event docs: https:
 ## Env
 
 - `SPACERACE_API_URL`: match server URL (posted in Discord at 10:30)
-- `SPACERACE_API_TOKEN`: team token `sr-...`
+- `SPACERACE_API_TOKEN`: team token `sr-...` of Star Flex (process environment wins over `.env`)
+- `SPACERACE_DB`: `ground/match2.db` for Star Flex
 - `ANTHROPIC_API_KEY`: the agent swarm's Claude key
 
 ## Layout

@@ -6,18 +6,17 @@ Reading map for every person and agent working here. Live numbers: `python3 fina
 
 | | |
 |---|---|
-| Company | Star Fleet, home pad `earth_spaceport_america` (lat 32.99, elevation 1401 m, azimuth corridor 40 to 180 deg) |
-| Match | `https://space-race.durableintel.com`, 2.5 s per tick, 10,080 ticks |
-| Fleet | none in orbit, income 0 per tick |
-| Goal | earning hardware outside LEO: beamed energy at `meo_ring` or `geo_ring` |
-| Blocker | no vehicle is qualified beyond `leo_return` |
+| Company | Star Flex (`co-41923`), home pad `earth_punta_arenas` (lat -53.16, elevation 38 m, azimuth corridor 80 to 200 deg), $4.0M cash, no hardware |
+| Retired | Star Fleet (`co-36951`): stage, satellite kit, metals and parts stranded at `leo_return`. Its token is no longer used |
+| Match | `https://space-race.durableintel.com`, 2.5 s per tick, 10,080 ticks. The only spec is `/SKILL.md` (v18.3), copied to `spacerace-docs/live/SKILL.md` |
+| Submission | Public GitHub repository and a demo video of at most 60 s, before the organizers lock submissions (`#/submit`) |
+| Blocker | Nothing is stand-qualified from the new pad |
 
 ## Next, in order
 
-1. Qualify the 3-stage vehicle in `astro/highorbit/vehicle_specs.json`: local twin, 50 dispersion seeds saved as a file, then the paid flight stand.
-2. Pass the autonomy stand in `kessler_debris` and `orbital_conjunction` with the satellite's onboard program, and record it in `agents/swarm/qualified.json`.
-3. Make `ground/cycle.py` execute the orders the guard writes to `agents/swarm/orders/`.
-4. Move the services to Azure with one replica.
+1. Submit the repository and the video.
+2. Decide the first mission for Star Flex from measured costs (see Flight facts): from this pad `sso_polar` is in reach at azimuth 192.7, `leo_return` only with a plane change.
+3. Stand-test the exact program, vehicle, pad, azimuth and payload on the current server right before any launch.
 
 ## What runs (tmux session `fleet`)
 
@@ -65,23 +64,28 @@ The whole Durable integration is the MCP server `spacerace` at `https://space-ra
 | Vehicle | stand-qualified for the destination |
 | Onboard program | passed the autonomy stand in `kessler_debris` and `orbital_conjunction` |
 
-## Flight facts that hold
+## Flight facts that hold (measured on the live server)
 
-- Launch recipe to `leo_return` on `bp_starter_lifter_mk1` ($185,153): 415 t LOX, 91 t LCH4, 16 t LH2, program `ascent_v1` (gnc-37417), azimuth 47.72 (`sin(az) = cos(51.64) / cos(32.99)`), cargo cap 13.5 t. Receipts: `ground/match.db`, ticks 1419 to 1434.
-- Every Earth launch arrives at a LEO node. A payload bound for higher orbit leaves LEO in the same deploy window.
-- An orbital transfer is a `launch_transit` with an explicit `tof_hours`. The server takes its propellant from our inventory at the departure node, never from the stage's own tanks: propellant for the transfer must arrive at the node as cargo. A refused attempt is free and its receipt states the need.
-- Measured at `leo_return` for the M3's third stage (ticks 3787 to 3827): to `geo_ring` with one 7.8 t kit, 18 to 21 t of LOX at `tof_hours` 16 or more in mode `low_energy`, 39 t at 5.27 h. Without the kit 12 t. The LH2 share is not yet known.
-- A spent stage is scrapped or moved right after deploy: an unmanaged stage overheats and shatters.
-- Every off-Earth assembly gets a bound `step_site` program that handles its own faults (coolant loop, conjunction evasion). Repairs in orbit need avionics in stock.
+- The spec changes during the match. Fetch `/SKILL.md` before every flight and diff it against `spacerace-docs/live/SKILL.md`. The `/docs/*` pages are gone.
+- A flight program reads every telemetry field with `telem.get(key, default)`. The server dropped `body_mu_m3_s2`, and a program that indexed it was destroyed at T+0 with its rocket and cargo ($295k).
+- One paid stand run ($2,000) of the exact program, vehicle, pad, azimuth and payload comes right before every launch. A pass from earlier in the day proves nothing after a server change.
+- The stand tests the ascent only. The cost of an orbital transfer is known only from the server: a refused `launch_transit` states the propellant it needs (about $9 per attempt).
+- A transfer burns the stage's own tank first and takes the shortfall from our inventory at the departure node. The receipt reports the shortfall in LOX.
+- The server charges about 6.2 km/s from `leo_return` (51.6 deg) to `geo_ring` in mode `low_energy` with `tof_hours` of 16 or more, and far more for short flights (5.3 h: about twice the propellant). Our Lambert solver says 4.9 km/s and is not to be trusted for budgets.
+- Measured need for that transfer: about 66 t of hydrolox for 23.3 t of stage, bus and one 7.8 t satellite kit. The M3 (three stages, 1,060 t) arrives with 53 t: it cannot reach GEO with a satellite.
+- Propellant as cargo works: `launch_transit` with `cargo: {"lox": t, "lh2": t}` lands in our node inventory. It boils off about 0.2% per tick, and a stage without power vents about 0.1 t per tick. Propellant delivered by several tankers decays faster than it accumulates.
+- Starter Lifter (`bp_starter_lifter_mk1`, $185,153 plus about $110k of fuel): 13.2 t of cargo to a 195 km orbit with `flight/ascent/ascent_v1b.py`, proven on the stand and in two flights from Spaceport America (azimuth 47.72). Fuel: 415 t LOX, 91 t LCH4, 16 t LH2.
+- Every LEO and SSO node and `meo_ring` sat at 90% to 100% collision risk in the afternoon. `geo_ring` was near 3%.
+- A spent stage is scrapped right after arrival: it yields metals and structural parts at the node and cannot shatter.
 - A blueprint with two `solar_power_transmitter` is refused on Earth. One is accepted.
-- Booster landing does not work from the real separation state (51 km, 2,650 m/s, 34 t fuel).
 - A stream epoch change is a server rollback: check the epoch and the asset's node before every step.
+- Martin's sandbox (`martin/swarm`) assumes the cheap transfer: its results do not hold.
 
 ## Code
 
 | Folder | Contents |
 |---|---|
-| `ground/` | `env.py` (settings from `.env`), ingestor, API client, `cycle.py` launch-cycle daemon, status endpoint |
+| `ground/` | `env.py` (settings from the process environment, then `.env`), ingestor, API client, `cycle.py` mission executor, `tanker.py`, `transfer.py`, status endpoint |
 | `agents/swarm/` | The agent swarm |
 | `agents/durable/` | Workflow journal that advances only on receipts, failure analysis |
 | `flight/ascent/` | Local RK4 twin, `ascent_v1.py`, VM linter, dispersion sweep, stand evidence |

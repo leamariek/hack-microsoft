@@ -85,7 +85,7 @@ def main(argv=None) -> int:
         if epoch != st["epoch"]:
             return halt(f"stream epoch changed {st['epoch']} to {epoch}: the server may have rolled back")
         pulse = matchdb.pulse_in_epoch(db, epoch)["data"]
-        if name in ("build", "buy") and pulse["cash"] - 300_000 < CASH_FLOOR:
+        if name in ("build", "buy") and pulse["cash"] - {"build": 300_000, "buy": 120_000}[name] < CASH_FLOOR:  # cost still ahead
             return halt(f"cash {pulse['cash']:,.0f} too close to the floor")
         if name == "launch":
             while True:  # weather gate: hold on the pad, never override

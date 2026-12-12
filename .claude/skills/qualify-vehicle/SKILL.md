@@ -22,13 +22,13 @@ The goal is one entry in `agents/swarm/qualified.json` that the guard can trust:
 
 ## Steps and pass signals
 
-1. **Choose the vehicle.** Prefer a blueprint that is already registered (it has a `bp-` id in the receipts). If none fits, write the `design_parametric_vehicle` action as JSON to `agents/swarm/orders/blueprint-request.json` and stop with that as your result: the executor sends it.
-2. **Ascent program.** Python-subset `step(telem, mem)` with staging for every stage that burns during ascent and an explicit `throttle: 0.0` cutoff inside the orbit envelope. Pass: `python3 flight/ascent/lint_vm.py <program> step` prints `OK`.
-3. **Local twin, nominal.** Pass: orbit achieved with periapsis at or above 145 km, eccentricity below 0.22, max Q and g-load inside the limits.
-4. **Dispersion.** 50 seeds on the twin. Pass: 50 of 50 reach orbit. Save the result as JSON to `agents/swarm/evidence/<blueprint>-seeds.json` with the keys `program_sha256`, `seeds`, `passed`, `min_leftover_t`.
-5. **Transfer budget.** The transfer to the destination is a `launch_transit` with an explicit `tof_hours`: it needs propellant, not a flight program. Pass: the propellant left after the worst seed covers the transfer delta-v from `astro/solver/` for a departure window in the next 300 ticks, with margin. Record the window and `tof_hours`.
-6. **Paid stand, once.** `python3 agents/swarm/stand.py flight --blueprint <bp-id> --program <file> --azimuth <deg> --payload-t <t> --evidence agents/swarm/evidence/<blueprint>-seeds.json --qualifies <node>`. The wrapper refuses without a lint pass and a 50 of 50 evidence file whose hash matches the program, counts the run against the budget, saves the response, and writes the qualification on success. After an ambiguous error it reports and you stop: a second attempt could be billed twice.
-7. **Calibrate.** If the stand disagrees with the twin, fix the twin from the stand telemetry before any further run.
+1. **Current spec.** Fetch `/SKILL.md` from the match server and diff it against `spacerace-docs/live/SKILL.md`. Pass: every telemetry key the program reads exists, and it reads each with `telem.get(key, default)`.
+2. **Vehicle.** Prefer a blueprint already registered for this company. Otherwise write the `design_parametric_vehicle` action to `agents/swarm/orders/blueprint-request.json` and stop: the executor sends it.
+3. **Ascent program.** Staging for every stage that burns during ascent and an explicit `throttle: 0.0` cutoff. Pass: `python3 martin/tools/lint_vm.py <program> step` prints `OK`.
+4. **Local twin.** Nominal plus 50 seeds from the company's own pad (latitude, elevation, azimuth). Pass: 50 of 50 reach orbit. Save `agents/swarm/evidence/<blueprint>-seeds.json` with `program_sha256`, `seeds`, `passed`, `min_leftover_t`.
+5. **Transfer budget.** Use the server's measured cost from `README.md` (Flight facts), never our solver alone. Pass: tank propellant at arrival covers the transfer with margin, or the mission states where the shortfall comes from.
+6. **Paid stand, right before the launch.** `python3 agents/swarm/stand.py flight --blueprint <bp> --program <file> --azimuth <deg> --payload-t <t> --evidence <seeds.json> --qualifies <node>`. A pass from before a server change does not count. After an ambiguous error, stop: a retry could be billed twice.
+7. **Calibrate.** If the stand disagrees with the twin, fix the twin before any further run.
 
 ## Result
 
