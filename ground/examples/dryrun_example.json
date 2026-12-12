@@ -1,0 +1,3 @@
+{"name": "example", "steps": [
+ {"id": "launch", "timeout_ticks": 30, "actions": [{"kind": "launch_transit", "assembly_id": "asm_starter_lifter_1", "destination_node": "leo_return", "launch_azimuth_deg": 47.7}]}
+]}

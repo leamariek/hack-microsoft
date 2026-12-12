@@ -1,0 +1,233 @@
+{
+ "mission": "Mission 1: compute satellite to leo_return on asm_starter_lifter_1",
+ "send_with": "POST {api}/v1/company/actions body = batches[i].request; lead session or approved daemon only; wait for every expect_receipts item (action_receipt packets in ground/match.db) before the next batch",
+ "azimuth_deg": 47.72,
+ "satellite_mass_t": 11.95,
+ "inputs_missing": [],
+ "program_sha256": {
+  "step_site": "e4dddf5c7f97f2ca",
+  "ascent_v1": "10cfd7aa1c7494c1",
+  "booster_v1": "8587e7bc7165ad0e"
+ },
+ "batches": [
+  {
+   "id": "b01-register-and-upload",
+   "title": "Register blueprint, upload step_site and flight programs ($0)",
+   "gate_before_send": [
+    "whoami ok",
+    "ascent_v1 and booster_v1 qualified on the flight stand by their jobs (REPORT.md in flight/ascent and flight/booster)"
+   ],
+   "expect_receipts": [
+    "register_blueprint ok, created_id bp-*",
+    "upload_site_autonomy ok, created_id edge-*",
+    "upload_flight_software ok x2, created_id gnc-*"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "register_blueprint",
+      "name": "compute_sat_mk1",
+      "frame": "frame_orbital",
+      "modules": [
+       "compute_cluster",
+       "solar_array",
+       "solar_array",
+       "solar_array",
+       "radiator",
+       "radiator",
+       "battery_bank"
+      ]
+     },
+     {
+      "kind": "upload_site_autonomy",
+      "name": "compute_sat_autonomy_v4",
+      "source": "def step_site(telem, mem):\n    # Compute satellite autonomy: thermal governor, power governor, fault handling.\n    T = telem.get(\"bus_temp_k\", 290.0)\n    cap = max(1.0, telem.get(\"battery_cap_kwh\", 1.0))\n    soc = telem.get(\"battery_kwh\", 0.0) / cap\n    solar = telem.get(\"solar_gen_kw\", 0.0)\n    full = max(1.0, telem.get(\"full_duty_draw_kw\", 190.0))\n    base = telem.get(\"base_draw_kw\", 0.0)\n\n    duty = mem.get(\"duty\", 1.0)\n    cmd = {}\n\n    # Thermal governor: full duty to 330 K, linear down to zero at 360 K.\n    # Junction derate starts at 335 K, runaway damage at 395 K.\n    target = clamp((360.0 - T) / 30.0, 0.0, 1.0)\n    if T > mem.get(\"prevT\", T) + 2.0:\n        target = target * 0.7\n    mem[\"prevT\"] = T\n    if target < duty:\n        duty = max(target, duty - 0.4)\n    else:\n        duty = min(target, duty + 0.1)\n\n    # Power governor: protect the battery through eclipse.\n    if soc < 0.15:\n        duty = min(duty, 0.2)\n    elif soc < 0.30:\n        duty = min(duty, 0.6)\n    if solar < 1.0 and soc < 0.5:\n        duty = min(duty, max(0.0, (soc - 0.15) * 2.0))\n\n    # Hazards: flares, CME, debris: shed load, scrub, evade.\n    if telem.get(\"flare_active\", False):\n        duty = min(duty, 0.5)\n        cmd[\"edac_scrub\"] = True\n    cme = telem.get(\"cme_eta_ticks\", 0)\n    if cme > 0 and cme < 3:\n        duty = min(duty, 0.3)\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"edac_seu_count\", 0) > 0:\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"sel_latched\", False):\n        cmd[\"avionics_power_cycle\"] = True\n    if telem.get(\"collision_risk_pct\", 0.0) > 25.0:\n        cmd[\"evade_conjunction\"] = True\n    if telem.get(\"has_active_fault\", False) or telem.get(\"health\", 1.0) < 0.98:\n        cmd[\"auto_repair\"] = True\n        cmd[\"repair_kw\"] = 2.0\n\n    # Cooling and cold protection.\n    la = telem.get(\"loop_a_kpa\", 200.0)\n    lb = telem.get(\"loop_b_kpa\", 200.0)\n    if la < 120.0 and lb >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_b\"\n    elif lb < 120.0 and la >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    elif T > 300.0:\n        cmd[\"coolant_loop\"] = \"dual\"\n    else:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    if T < 245.0:\n        cmd[\"heater_kw\"] = 20.0\n\n    duty = clamp(duty, 0.0, 1.0)\n    mem[\"duty\"] = duty\n    cmd[\"duty_cycle\"] = duty\n    cmd[\"enabled\"] = True\n    return cmd\n"
+     },
+     {
+      "kind": "upload_flight_software",
+      "name": "ascent_v1",
+      "phase": "ascent",
+      "source": "# constants (tuned in the local twin)\nTP = [8, 20, 35, 50, 70, 90, 110, 130, 150, 170]\nPV = [90.0, 88.79, 85.99, 74.44, 49.03, 41.32, 32.58, 27.95, 27.52, 22.13]\nSEPFUEL = 35.0\nHT = 195000.0\nPERI_CUT = 185000.0\nAPO_MAX = 800000.0\nQT = 0.7\nAB = 2.0\nVRMAX = 589.0\n\n# ascent_v1: Starter Lifter, Spaceport America, to a near-circular parking orbit at 51.64 deg.\n# Stage 1: vertical rise, pitch kick, then zero-AoA gravity turn, Q-limited throttle.\n# Stage 2: closed-loop altitude-hold steering to circular, explicit SECO.\ndef step(telem, mem):\n    t = telem[\"t\"]\n    alt = telem[\"alt_m\"]\n    r = telem[\"r_m\"]\n    vr = telem[\"v_radial_ms\"]\n    vt = telem[\"v_tangential_ms\"]\n    mu = telem[\"body_mu_m3_s2\"]\n    rb = telem[\"body_radius_m\"]\n    q = telem[\"dyn_pressure_pa\"]\n    stage = telem[\"stage_idx\"]\n    cmd = {}\n    if mem.get(\"init\") == None:\n        mem[\"init\"] = 1\n        mem[\"sep\"] = 0\n        mem[\"fj\"] = 0\n    # fairing off once the air is gone (above atmosphere top)\n    if telem[\"fairing_attached\"] and alt > 112000.0 and q < 1.0:\n        cmd[\"fairing_jettison\"] = True\n    if stage == 0:\n        thr = 1.0\n        # Q limit: throttle down near the fairing limit\n        qlim = telem[\"max_q_limit_pa\"]\n        if q > QT * qlim:\n            thr = clamp(1.0 - (q - QT * qlim) / (0.12 * qlim) * 0.68, 0.32, 1.0)\n        vair = telem[\"v_air_ms\"]\n        vat = sqrt(max(0.0, vair * vair - vr * vr))\n        pitch = 90.0\n        if t >= TP[0]:\n            pitch = PV[len(PV) - 1]\n            for i in range(1, len(TP)):\n                if t < TP[i]:\n                    pitch = PV[i - 1] + (PV[i] - PV[i - 1]) * (t - TP[i - 1]) / (TP[i] - TP[i - 1])\n                    break\n        cmd[\"throttle\"] = thr\n        cmd[\"pitch_deg\"] = clamp(pitch, -90.0, 90.0)\n        if telem[\"stage_fuel_t\"] <= SEPFUEL:\n            cmd[\"stage_sep\"] = True\n        return cmd\n    # stage 2\n    ht = HT\n    g_eff = mu / (r * r) - vt * vt / r\n    dh = ht - alt\n    vr_des = sqrt(2.0 * AB * max(0.0, dh)) if dh > 0.0 else -sqrt(2.0 * AB * (-dh))\n    vr_des = clamp(vr_des, -80.0, VRMAX)\n    thrust_kn = telem[\"max_thrust_kn\"] * 1.0\n    a_th = thrust_kn * 1000.0 / (telem[\"mass_t\"] * 1000.0)\n    ar = g_eff + 0.35 * (vr_des - vr)\n    s = clamp(ar / a_th, -0.15, 1.0)\n    pitch = degrees(asin(s))\n    # orbit elements\n    e_spec = 0.5 * (vr * vr + vt * vt) - mu / r\n    h = r * vt\n    ecc = sqrt(max(0.0, 1.0 + 2.0 * e_spec * h * h / (mu * mu)))\n    cmd[\"throttle\"] = 1.0\n    if q > 1500.0:\n        vair2 = telem[\"v_air_ms\"]\n        vat2 = sqrt(max(0.0, vair2 * vair2 - vr * vr))\n        pitch = degrees(atan2(vr, vat2))\n    cmd[\"pitch_deg\"] = clamp(pitch, -90.0, 90.0)\n    if e_spec < 0.0:\n        a = -mu / (2.0 * e_spec)\n        peri = a * (1.0 - ecc) - rb\n        apo = a * (1.0 + ecc) - rb\n        if peri >= PERI_CUT and ecc < 0.12 and apo < APO_MAX:\n            cmd[\"throttle\"] = 0.0\n    return cmd\n"
+     },
+     {
+      "kind": "upload_flight_software",
+      "name": "booster_v1",
+      "phase": "booster_landing",
+      "source": "# booster_v1: Stage 1 recovery (booster_landing). Phases: brake (kill horizontal speed\n# retrograde, near vacuum), coast, land (vertical suicide burn with horizontal trim).\ndef step(telem, mem):\n    alt = telem[\"alt_m\"]\n    vr = telem[\"v_radial_ms\"]\n    vh = telem[\"v_tangential_ms\"] - telem[\"rot_vel_ms\"] * telem[\"r_m\"] / telem[\"body_radius_m\"]\n    m = telem[\"mass_t\"] * 1000.0\n    g = telem[\"local_g_ms2\"]\n    ncount = telem[\"engine_count\"]\n    f1 = telem[\"single_engine_thrust_kn\"] * 1000.0\n    fuel = telem[\"stage_fuel_t\"]\n    ph = mem.get(\"ph\", 0)\n    out = {\"throttle\": 0.0, \"pitch_deg\": 90.0}\n    if fuel <= 0.02:\n        return out\n    if ph == 0:\n        # horizontal braking, retrograde of surface velocity\n        if abs(vh) < 12.0 or vr < -450.0:\n            mem[\"ph\"] = 1\n            return out\n        a_cap = 60.0\n        a_cmd = min(a_cap, abs(vh) / 0.5)\n        tneed = a_cmd * m\n        n = 1\n        while n < ncount and n * f1 < tneed:\n            n += 1\n        thr = tneed / (n * f1)\n        if thr < 0.32:\n            thr = 0.32\n        out[\"throttle\"] = min(1.0, thr)\n        out[\"active_engines\"] = n\n        out[\"pitch_deg\"] = 180.0 if vh > 0.0 else 0.0\n        return out\n    # landing guidance: v is downward speed\n    v = -vr\n    h = max(alt - 3.0, 1.0)\n    vf = 1.5\n    a_ref = 22.0\n    if v < 0.0:\n        return out\n    a_req = 0.0\n    if v > vf:\n        a_req = (v * v - vf * vf) / (2.0 * h)\n    a_req = a_req * 1.15\n    if alt > 150.0:\n        if a_req < a_ref and telem[\"dyn_pressure_pa\"] < 26000.0:\n            return out\n        if a_req < a_ref:\n            a_req = a_ref\n    mem[\"ph\"] = 2\n    tvert = m * (a_req + g)\n    # horizontal trim\n    ah = clamp(-vh / 6.0, -4.0, 4.0)\n    if alt < 40.0:\n        ah = clamp(-vh / 3.0, -3.0, 3.0)\n    th = m * ah\n    ttot = hypot(tvert, th)\n    n = 1\n    while n < ncount and n * f1 * 0.95 < ttot:\n        n += 1\n    thr = ttot / (n * f1)\n    if thr < 0.32:\n        thr = 0.32\n    out[\"throttle\"] = min(1.0, thr)\n    out[\"active_engines\"] = n\n    out[\"pitch_deg\"] = degrees(atan2(tvert, th))\n    return out\n"
+     }
+    ],
+    "idempotency_key": "m1-b01-register-and-upload"
+   }
+  },
+  {
+   "id": "b02-build-kit-bind-flight",
+   "title": "Build the satellite as a packed kit (about $172,050) and bind flight programs",
+   "gate_before_send": [
+    "b01 receipts all ok",
+    "cash >= 300000"
+   ],
+   "expect_receipts": [
+    "build_assembly ok, created_id kit-* (label compute_sat_1)",
+    "bind_flight_software ok x2"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "compute_sat_mk1",
+      "node_id": "earth_spaceport_america",
+      "packed": true,
+      "label": "compute_sat_1"
+     },
+     {
+      "kind": "bind_flight_software",
+      "assembly_id": "asm_starter_lifter_1",
+      "phase": "ascent",
+      "program_id": "ascent_v1"
+     },
+     {
+      "kind": "bind_flight_software",
+      "assembly_id": "asm_starter_lifter_1",
+      "phase": "booster_landing",
+      "program_id": "booster_v1"
+     }
+    ],
+    "idempotency_key": "m1-b02-build-kit-bind-flight"
+   }
+  },
+  {
+   "id": "b03-buy-propellant",
+   "title": "Buy propellant for both stages at the home pad (about $98,700)",
+   "gate_before_send": [
+    "b02 receipts ok",
+    "cash >= 200000 after b02",
+    "home_weather.clearance is clear or caution"
+   ],
+   "expect_receipts": [
+    "spot_trade ok x3 (inventory lox 415, lch4 91, lh2 16 at the pad)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lox",
+      "delta_tonnes": 415.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lch4",
+      "delta_tonnes": 91.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lh2",
+      "delta_tonnes": 16.0
+     }
+    ],
+    "idempotency_key": "m1-b03-buy-propellant"
+   }
+  },
+  {
+   "id": "b04-refuel-lifter",
+   "title": "Load both stages from pad inventory",
+   "gate_before_send": [
+    "b03 receipts ok"
+   ],
+   "expect_receipts": [
+    "refuel_assembly ok; telemetry fuel_t for asm_starter_lifter_1 about 520"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "refuel_assembly",
+      "assembly_id": "asm_starter_lifter_1",
+      "lox_tonnes": 414.07,
+      "lch4_tonnes": 90.2,
+      "lh2_tonnes": 15.73
+     }
+    ],
+    "idempotency_key": "m1-b04-refuel-lifter"
+   }
+  },
+  {
+   "id": "b05-launch",
+   "title": "Launch the lifter with the satellite kit to leo_return",
+   "gate_before_send": [
+    "b04 receipt ok and fuel_t about 520",
+    "home_weather.clearance == clear (never weather_override)",
+    "wind_shear_ms low (ascent stand passed at <= this shear)"
+   ],
+   "expect_receipts": [
+    "launch_transit ok, created_id tr-*",
+    "flight_playback outcome success, booster_recovered noted",
+    "lifter in_transit false at leo_return (match.db telemetry)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "launch_transit",
+      "assembly_id": "asm_starter_lifter_1",
+      "destination_node": "leo_return",
+      "launch_azimuth_deg": 47.72,
+      "kits": [
+       "compute_sat_1"
+      ]
+     }
+    ],
+    "idempotency_key": "m1-b05-launch"
+   }
+  },
+  {
+   "id": "b06-deploy-kit",
+   "title": "Unpack the kit in orbit",
+   "gate_before_send": [
+    "flight_playback outcome success",
+    "lifter node_id == leo_return and in_transit false"
+   ],
+   "expect_receipts": [
+    "deploy_kit ok, created_id asm-* (new assembly labelled compute_sat_1_leo); may arrive as command_queued first if not in high_gain_pass"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "deploy_kit",
+      "kit_id": "compute_sat_1",
+      "label": "compute_sat_1_leo"
+     }
+    ],
+    "idempotency_key": "m1-b06-deploy-kit"
+   }
+  },
+  {
+   "id": "b07-bind-autonomy-and-enable",
+   "title": "Bind step_site and enable the cluster",
+   "gate_before_send": [
+    "b06 receipt ok; if label resolution fails, resend with the asm-* from the b06 created_id and a new idempotency key suffix -r1"
+   ],
+   "expect_receipts": [
+    "bind_site_autonomy ok",
+    "set_policy ok",
+    "then telemetry: power_ratio 1.0, bus_temp_k < 335, orbital_compute_revenue_usd rising"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "compute_sat_1_leo",
+      "program_id": "compute_sat_autonomy_v4"
+     },
+     {
+      "kind": "set_policy",
+      "assembly_id": "compute_sat_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0
+     }
+    ],
+    "idempotency_key": "m1-b07-bind-autonomy-and-enable"
+   }
+  }
+ ]
+}

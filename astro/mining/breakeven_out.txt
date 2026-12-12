@@ -1,0 +1,41 @@
+Moon pilot: rig 26.6 t (12/12 slots), ferry 10.0 t, surface mass 36.6 t, LEO mass 146 t, launches 11, launch cost $2,794,997, hardware $329,685, capex $3,124,682
+per trip: vehicle 7.8 t, cargo 6.0 t, TEI propellant 11.6 t, ice 11.6 t, regolith 18.0 t
+refined_rare: processor-ticks per trip 50 (cargo 20, fuel 12, smelt 18); revenue/trip $335,582; per processor-tick $6,760; trips per tick with 2 processors 0.040
+thorium_isotopes: processor-ticks per trip 90 (cargo 60, fuel 12, smelt 18); revenue/trip $527,753; per processor-tick $5,887; trips per tick with 2 processors 0.022
+
+Moon pilot break-even (cash basis, lead 140 ticks to first production, 55 to first sale)
+| Start tick | Ticks left | 100% of nominal: payback tick / net at 10,080 | 50%: payback tick / net at 10,080 | 25%: payback tick / net at 10,080 | 10%: payback tick / net at 10,080 |
+| 1000 | 9080 | 1,435 / +112.4M | 1,676 / +54.6M | 2,156 / +25.8M | 3,599 / +8.4M |
+| 1500 | 8580 | 1,935 / +105.9M | 2,176 / +51.4M | 2,656 / +24.1M | 4,099 / +7.8M |
+| 2000 | 8080 | 2,435 / +99.4M | 2,676 / +48.1M | 3,156 / +22.5M | 4,599 / +7.1M |
+| 3000 | 7080 | 3,435 / +86.4M | 3,676 / +41.6M | 4,156 / +19.3M | 5,599 / +5.8M |
+| 4000 | 6080 | 4,435 / +73.4M | 4,676 / +35.1M | 5,156 / +16.0M | 6,599 / +4.5M |
+| 5000 | 5080 | 5,435 / +60.4M | 5,676 / +28.6M | 6,156 / +12.8M | 7,599 / +3.2M |
+| 6000 | 4080 | 6,435 / +47.4M | 6,676 / +22.1M | 7,156 / +9.5M | 8,599 / +1.9M |
+| 7000 | 3080 | 7,435 / +34.4M | 7,676 / +15.6M | 8,156 / +6.3M | 9,599 / +0.6M |
+| 8000 | 2080 | 8,435 / +21.4M | 8,676 / +9.1M | 9,156 / +3.0M | none / -0.7M |
+| 8500 | 1580 | 8,935 / +14.9M | 9,176 / +5.9M | 9,656 / +1.4M | none / -1.3M |
+| 9000 | 1080 | 9,435 / +8.4M | 9,676 / +2.6M | none / -0.2M | none / -2.0M |
+
+Latest start tick (net cash >= 0 at tick 10,080) and with a 2x safety margin on payback
+100% of nominal: latest 9,645; with 2x margin 9,404; payback after first sale 240 ticks
+50%: latest 9,404; with 2x margin 8,924; payback after first sale 481 ticks
+25%: latest 8,924; with 2x margin 7,962; payback after first sale 961 ticks
+10%: latest 7,481; with 2x margin 5,078; payback after first sale 2,404 ticks
+
+NEA one-shot round trip (hydrolox 450 s, direct entry, rig 15.6 t + 9.2 t return vehicle, cargo 6 t on chutes)
+Kamo'oalewa: dv 7.2 km/s, LEO mass 144 t, launches 11, capex $3,011,222, duration 2494 ticks; refined_rare revenue $336,015, net $-2,675,207
+Kamo'oalewa: dv 7.2 km/s, LEO mass 144 t, launches 11, capex $3,011,222, duration 2494 ticks; thorium_isotopes revenue $528,434, net $-2,482,789
+Kamo'oalewa: dv 7.2 km/s, LEO mass 144 t, launches 11, capex $3,011,222, duration 2494 ticks; pgms revenue $603,103, net $-2,408,119
+Apophis: dv 6.3 km/s, LEO mass 133 t, launches 10, capex $2,761,097, duration 1870 ticks; refined_rare revenue $336,015, net $-2,425,082
+Apophis: dv 6.3 km/s, LEO mass 133 t, launches 10, capex $2,761,097, duration 1870 ticks; thorium_isotopes revenue $528,434, net $-2,232,663
+Apophis: dv 6.3 km/s, LEO mass 133 t, launches 10, capex $2,761,097, duration 1870 ticks; pgms revenue $603,103, net $-2,157,994
+Bennu: dv 8.8 km/s, LEO mass 192 t, launches 15, capex $4,011,722, duration 1078 ticks; refined_rare revenue $336,015, net $-3,675,708
+Bennu: dv 8.8 km/s, LEO mass 192 t, launches 15, capex $4,011,722, duration 1078 ticks; thorium_isotopes revenue $528,434, net $-3,483,289
+Bennu: dv 8.8 km/s, LEO mass 192 t, launches 15, capex $4,011,722, duration 1078 ticks; pgms revenue $603,103, net $-3,408,619
+Ryugu: dv 8.8 km/s, LEO mass 193 t, launches 15, capex $4,011,722, duration 1438 ticks; refined_rare revenue $336,015, net $-3,675,708
+Ryugu: dv 8.8 km/s, LEO mass 193 t, launches 15, capex $4,011,722, duration 1438 ticks; thorium_isotopes revenue $528,434, net $-3,483,289
+Ryugu: dv 8.8 km/s, LEO mass 193 t, launches 15, capex $4,011,722, duration 1438 ticks; pgms revenue $603,103, net $-3,408,619
+Didymos: dv 6.5 km/s, LEO mass 128 t, launches 10, capex $2,761,097, duration 2126 ticks; refined_rare revenue $336,015, net $-2,425,082
+Didymos: dv 6.5 km/s, LEO mass 128 t, launches 10, capex $2,761,097, duration 2126 ticks; thorium_isotopes revenue $528,434, net $-2,232,663
+Didymos: dv 6.5 km/s, LEO mass 128 t, launches 10, capex $2,761,097, duration 2126 ticks; pgms revenue $603,103, net $-2,157,994

@@ -15,3 +15,6 @@ spacerace-docs/
 __pycache__/
 .venv/
 node_modules/
+
+# Large generated data
+*.pkl

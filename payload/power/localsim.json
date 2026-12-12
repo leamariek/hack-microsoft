@@ -1,0 +1,79 @@
+[
+ {
+  "case": "nominal leo_return",
+  "ticks": 72,
+  "mwh_per_tick": 2.97,
+  "max_bus_k": 289.7,
+  "final_bus_k": 283.6,
+  "min_duty": 1.0,
+  "mean_duty": 1.0,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "hot sink 265 K, heat +20%",
+  "ticks": 72,
+  "mwh_per_tick": 2.97,
+  "max_bus_k": 291.7,
+  "final_bus_k": 291.7,
+  "min_duty": 1.0,
+  "mean_duty": 1.0,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "loop A fails at tick 10",
+  "ticks": 72,
+  "mwh_per_tick": 2.97,
+  "max_bus_k": 289.7,
+  "final_bus_k": 283.6,
+  "min_duty": 1.0,
+  "mean_duty": 1.0,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "CME at tick 30",
+  "ticks": 72,
+  "mwh_per_tick": 2.825,
+  "max_bus_k": 289.7,
+  "final_bus_k": 283.5,
+  "min_duty": 0.3,
+  "mean_duty": 0.951,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "radiator derated 50% (one loop, hot)",
+  "ticks": 72,
+  "mwh_per_tick": 2.97,
+  "max_bus_k": 299.9,
+  "final_bus_k": 299.9,
+  "min_duty": 1.0,
+  "mean_duty": 1.0,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "cold start 230 K",
+  "ticks": 72,
+  "mwh_per_tick": 2.97,
+  "max_bus_k": 281.7,
+  "final_bus_k": 281.7,
+  "min_duty": 1.0,
+  "mean_duty": 1.0,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ },
+ {
+  "case": "stress: heat x3.5, hot sink, one loop",
+  "ticks": 72,
+  "mwh_per_tick": 2.691,
+  "max_bus_k": 335.2,
+  "final_bus_k": 335.2,
+  "min_duty": 0.7,
+  "mean_duty": 0.906,
+  "overheat_ticks": 0,
+  "evade_ticks": 72
+ }
+]

@@ -1,0 +1,326 @@
+{
+ "src": "live",
+ "tick": 995,
+ "left": 9085,
+ "qcap_e": 119.54523809523809,
+ "world_e": 7.4362476621168465,
+ "qcap_c": 93.73500000000001,
+ "world_c": 114.65246387369868,
+ "price_e": 461.3464248905476,
+ "price_c": 345.3940944396165,
+ "costs": {
+  "sat": 166470,
+  "rocket": 185153,
+  "rocket_reuse": 97911,
+  "fuel": 98721,
+  "cash_out": 450344,
+  "lost_new": 283874,
+  "lost_reuse": 196632
+ },
+ "E_T": 3.6288,
+ "Q_LEO": 2.97,
+ "mixed_q": 0.39,
+ "orbits": [
+  {
+   "node": "leo_return",
+   "coupling": 0.62,
+   "sunlit": 0.66,
+   "factor": 0.409,
+   "mwh_per_tick_2T": 2.97,
+   "rev_per_tick_2T": 1349,
+   "debris_t": 1.8,
+   "collision_risk_pct": 20.0
+  },
+  {
+   "node": "leo_freeflyer",
+   "coupling": 0.62,
+   "sunlit": 0.66,
+   "factor": 0.409,
+   "mwh_per_tick_2T": 2.97,
+   "rev_per_tick_2T": 1349,
+   "debris_t": 16.5,
+   "collision_risk_pct": 53.2
+  },
+  {
+   "node": "sso_polar",
+   "coupling": 0.88,
+   "sunlit": 0.93,
+   "factor": 0.818,
+   "mwh_per_tick_2T": 5.94,
+   "rev_per_tick_2T": 2658,
+   "debris_t": 120.7,
+   "collision_risk_pct": 100.0
+  },
+  {
+   "node": "meo_ring",
+   "coupling": 0.88,
+   "sunlit": 0.86,
+   "factor": 0.757,
+   "mwh_per_tick_2T": 5.49,
+   "rev_per_tick_2T": 2463,
+   "debris_t": 1.7,
+   "collision_risk_pct": 2.9
+  },
+  {
+   "node": "geo_ring",
+   "coupling": 1.0,
+   "sunlit": 0.98,
+   "factor": 0.98,
+   "mwh_per_tick_2T": 7.11,
+   "rev_per_tick_2T": 3164,
+   "debris_t": 5.3,
+   "collision_risk_pct": 8.5
+  }
+ ],
+ "be": [
+  {
+   "label": "today",
+   "sat": 0.062,
+   "world_mwh": 7.4,
+   "price": 454,
+   "ours_mwh": 2.97,
+   "rev": 1349,
+   "be_new": 210,
+   "be_reuse": 146,
+   "payback": 334,
+   "nev_gain": 11989999
+  },
+  {
+   "label": "0.25x cap",
+   "sat": 0.25,
+   "world_mwh": 29.9,
+   "price": 407,
+   "ours_mwh": 2.97,
+   "rev": 1209,
+   "be_new": 235,
+   "be_reuse": 163,
+   "payback": 372,
+   "nev_gain": 10720575
+  },
+  {
+   "label": "half cap",
+   "sat": 0.5,
+   "world_mwh": 59.8,
+   "price": 358,
+   "ours_mwh": 2.97,
+   "rev": 1063,
+   "be_new": 267,
+   "be_reuse": 185,
+   "payback": 424,
+   "nev_gain": 9389239
+  },
+  {
+   "label": "at cap",
+   "sat": 1.0,
+   "world_mwh": 119.5,
+   "price": 288,
+   "ours_mwh": 2.97,
+   "rev": 856,
+   "be_new": 332,
+   "be_reuse": 230,
+   "payback": 526,
+   "nev_gain": 7505642
+  },
+  {
+   "label": "2x cap",
+   "sat": 2.0,
+   "world_mwh": 239.1,
+   "price": 207,
+   "ours_mwh": 2.97,
+   "rev": 615,
+   "be_new": 461,
+   "be_reuse": 319,
+   "payback": 732,
+   "nev_gain": 5324276
+  },
+  {
+   "label": "4x cap",
+   "sat": 4.0,
+   "world_mwh": 478.2,
+   "price": 133,
+   "ours_mwh": 2.97,
+   "rev": 394,
+   "be_new": 720,
+   "be_reuse": 499,
+   "payback": 1142,
+   "nev_gain": 3314139
+  },
+  {
+   "label": "10x cap",
+   "sat": 10.0,
+   "world_mwh": 1195.5,
+   "price": 64,
+   "ours_mwh": 2.97,
+   "rev": 190,
+   "be_new": 1497,
+   "be_reuse": 1037,
+   "payback": 2374,
+   "nev_gain": 1455830
+  }
+ ],
+ "sens": {
+  "base (coupling x sunlit only)": {
+   "label": "today",
+   "sat": 0.062,
+   "world_mwh": 7.4,
+   "price": 454,
+   "ours_mwh": 2.97,
+   "rev": 1349,
+   "be_new": 210,
+   "be_reuse": 146,
+   "payback": 334,
+   "nev_gain": 11989999
+  },
+  "beam efficiency 0.82 also applies": {
+   "label": "today",
+   "sat": 0.062,
+   "world_mwh": 7.4,
+   "price": 456,
+   "ours_mwh": 2.44,
+   "rev": 1109,
+   "be_new": 256,
+   "be_reuse": 177,
+   "payback": 406,
+   "nev_gain": 9811424
+  },
+  "dish pass gating 0.656 also applies": {
+   "label": "today",
+   "sat": 0.062,
+   "world_mwh": 7.4,
+   "price": 457,
+   "ours_mwh": 1.95,
+   "rev": 889,
+   "be_new": 319,
+   "be_reuse": 221,
+   "payback": 506,
+   "nev_gain": 7810588
+  },
+  "both (0.82 x 0.656)": {
+   "label": "today",
+   "sat": 0.062,
+   "world_mwh": 7.4,
+   "price": 458,
+   "ours_mwh": 1.6,
+   "rev": 730,
+   "be_new": 389,
+   "be_reuse": 269,
+   "payback": 617,
+   "nev_gain": 6368612
+  }
+ },
+ "grid": [
+  {
+   "compute": "compute today",
+   "energy": "energy today",
+   "energy_only": 1349,
+   "compute_only": 1002,
+   "mixed": 1181,
+   "two_sats_two_launches_per_launch": 1175,
+   "best": "energy_only"
+  },
+  {
+   "compute": "compute today",
+   "energy": "energy 1.0x cap",
+   "energy_only": 856,
+   "compute_only": 1002,
+   "mixed": 1115,
+   "two_sats_two_launches_per_launch": 929,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute today",
+   "energy": "energy 4x cap",
+   "energy_only": 394,
+   "compute_only": 1002,
+   "mixed": 1053,
+   "two_sats_two_launches_per_launch": 698,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute 1.0x cap",
+   "energy": "energy today",
+   "energy_only": 1349,
+   "compute_only": 1088,
+   "mixed": 1267,
+   "two_sats_two_launches_per_launch": 1219,
+   "best": "energy_only"
+  },
+  {
+   "compute": "compute 1.0x cap",
+   "energy": "energy 1.0x cap",
+   "energy_only": 856,
+   "compute_only": 1088,
+   "mixed": 1201,
+   "two_sats_two_launches_per_launch": 972,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute 1.0x cap",
+   "energy": "energy 4x cap",
+   "energy_only": 394,
+   "compute_only": 1088,
+   "mixed": 1140,
+   "two_sats_two_launches_per_launch": 741,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute 2x cap",
+   "energy": "energy today",
+   "energy_only": 1349,
+   "compute_only": 785,
+   "mixed": 964,
+   "two_sats_two_launches_per_launch": 1067,
+   "best": "energy_only"
+  },
+  {
+   "compute": "compute 2x cap",
+   "energy": "energy 1.0x cap",
+   "energy_only": 856,
+   "compute_only": 785,
+   "mixed": 898,
+   "two_sats_two_launches_per_launch": 820,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute 2x cap",
+   "energy": "energy 4x cap",
+   "energy_only": 394,
+   "compute_only": 785,
+   "mixed": 837,
+   "two_sats_two_launches_per_launch": 589,
+   "best": "mixed"
+  },
+  {
+   "compute": "compute 4x cap",
+   "energy": "energy today",
+   "energy_only": 1349,
+   "compute_only": 504,
+   "mixed": 683,
+   "two_sats_two_launches_per_launch": 926,
+   "best": "energy_only"
+  },
+  {
+   "compute": "compute 4x cap",
+   "energy": "energy 1.0x cap",
+   "energy_only": 856,
+   "compute_only": 504,
+   "mixed": 617,
+   "two_sats_two_launches_per_launch": 680,
+   "best": "energy_only"
+  },
+  {
+   "compute": "compute 4x cap",
+   "energy": "energy 4x cap",
+   "energy_only": 394,
+   "compute_only": 504,
+   "mixed": 556,
+   "two_sats_two_launches_per_launch": 449,
+   "best": "mixed"
+  }
+ ],
+ "crossover": {
+  "compute_rev": 1170,
+  "compute_price": 396,
+  "compute_sat_ratio": 0.87
+ }
+}

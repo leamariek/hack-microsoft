@@ -1,0 +1,30 @@
+{
+ "register_blueprint": {
+  "kind": "register_blueprint",
+  "name": "beam_sat_mk1",
+  "frame": "frame_orbital",
+  "modules": [
+   "solar_power_transmitter",
+   "solar_power_transmitter",
+   "radiator"
+  ]
+ },
+ "budget": {
+  "name": "2T 1R (recommended)",
+  "mass_t": 11.6,
+  "margin_t": 1.9,
+  "slots": "3/8",
+  "gen_kw": 840.0,
+  "draw_kw": 29.5,
+  "heat_kw": 139.0,
+  "reject_cap_kw": 258.0,
+  "storage_kwh": 170.0,
+  "cost_usd": 166470,
+  "T_eq_sunlit_k": 303.5,
+  "T_eq_hot_sink_k": 314.7,
+  "T_eq_orbit_avg_k": 283.6,
+  "eclipse_housekeeping_kwh_per_orbit": 15.3,
+  "nT": 2
+ },
+ "notes": "Mass 11.6 t, 1.9 t under the 13.5 t cap, 3 of 8 slots. Two 420 kWe transmitters (840 kW generation), one 180 kW radiator, 170 kWh storage. Heat 139 kW against 258 kW rejection capacity; equilibrium 303.5 K sunlit (derate begins 335 K). Alternatives in budget.json."
+}

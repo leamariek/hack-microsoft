@@ -1,0 +1,274 @@
+{
+ "mission": "Mission 2: beamed-energy satellite (2 solar_power_transmitter + 1 radiator on frame_orbital) to leo_return on a second Starter Lifter",
+ "send_with": "POST {api}/v1/company/actions body = batches[i].request; lead session or approved daemon only; wait for every expect_receipts item (action_receipt packets in ground/match.db) before the next batch. fallbacks[] only on their stated condition.",
+ "azimuth_deg": 47.72,
+ "satellite_mass_t": 11.6,
+ "inputs_missing": [
+  "flight stand run of ascent_v1 at payload_mass_t 11.6 (only 13.5 t is on file)",
+  "Mission 1 b01 executed (ascent_v1, booster_v1 uploaded)"
+ ],
+ "program_sha256": {
+  "step_site_power_v1": "d0b70ec5e27ca041"
+ },
+ "batches": [
+  {
+   "id": "b01-register-and-upload",
+   "title": "Register the beam satellite blueprint and upload its step_site ($0)",
+   "gate_before_send": [
+    "whoami ok",
+    "Mission 1 b01 already uploaded ascent_v1 and booster_v1 (names exist); both qualified by their jobs"
+   ],
+   "expect_receipts": [
+    "register_blueprint ok, created_id bp-*",
+    "upload_site_autonomy ok, created_id edge-*"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "register_blueprint",
+      "name": "beam_sat_mk1",
+      "frame": "frame_orbital",
+      "modules": [
+       "solar_power_transmitter",
+       "solar_power_transmitter",
+       "radiator"
+      ]
+     },
+     {
+      "kind": "upload_site_autonomy",
+      "name": "beam_sat_autonomy_v1",
+      "source": "def step_site(telem, mem):\n    # Beamed-energy satellite autonomy: keep both transmitters at full duty, protect the bus, dodge debris.\n    # Revenue is MWh beamed, so the only job is to hold duty at 1.0 whenever the bus is healthy.\n    T = telem.get(\"bus_temp_k\", 290.0)\n    cap = max(1.0, telem.get(\"battery_cap_kwh\", 1.0))\n    soc = telem.get(\"battery_kwh\", 0.0) / cap\n\n    duty = mem.get(\"duty\", 1.0)\n    cmd = {}\n\n    # Thermal governor: full duty to 330 K, linear down to zero at 360 K (throttle begins 345 K, runaway 395 K).\n    target = clamp((360.0 - T) / 30.0, 0.0, 1.0)\n    if T > mem.get(\"prevT\", T) + 2.0:\n        target = target * 0.7\n    mem[\"prevT\"] = T\n    if target < duty:\n        duty = max(target, duty - 0.4)\n    else:\n        duty = min(target, duty + 0.1)\n\n    # Housekeeping battery guard (eclipse draw is about 16 kWh per orbit against 170 kWh storage).\n    if soc < 0.10:\n        duty = min(duty, 0.5)\n\n    # Hazards: flare and CME shed load and scrub memory; latch-up gets a power cycle.\n    if telem.get(\"flare_active\", False):\n        duty = min(duty, 0.5)\n        cmd[\"edac_scrub\"] = True\n    cme = telem.get(\"cme_eta_ticks\", 0)\n    if cme > 0 and cme < 3:\n        duty = min(duty, 0.3)\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"edac_seu_count\", 0) > 0:\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"sel_latched\", False):\n        cmd[\"avionics_power_cycle\"] = True\n\n    # Debris: leo_return runs 24 to 37 percent collision risk, so evade whenever risk is above 5 percent.\n    if telem.get(\"collision_risk_pct\", 0.0) > 5.0:\n        cmd[\"evade_conjunction\"] = True\n    if telem.get(\"has_active_fault\", False) or telem.get(\"health\", 1.0) < 0.98:\n        cmd[\"auto_repair\"] = True\n        cmd[\"repair_kw\"] = 2.0\n    if telem.get(\"solar_dust_coat\", 0.0) > 0.15:\n        cmd[\"eds_dust_sweep_kw\"] = 10.0\n\n    # Cooling: fail over to the healthy loop, run both when warm, heat when cold.\n    la = telem.get(\"loop_a_kpa\", 200.0)\n    lb = telem.get(\"loop_b_kpa\", 200.0)\n    if la < 120.0 and lb >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_b\"\n    elif lb < 120.0 and la >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    elif T > 300.0:\n        cmd[\"coolant_loop\"] = \"dual\"\n    else:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    if T < 245.0:\n        cmd[\"heater_kw\"] = 20.0\n\n    duty = clamp(duty, 0.0, 1.0)\n    mem[\"duty\"] = duty\n    cmd[\"duty_cycle\"] = duty\n    cmd[\"enabled\"] = True\n    return cmd\n"
+     }
+    ],
+    "idempotency_key": "m2-b01-register-and-upload"
+   }
+  },
+  {
+   "id": "b02-build-kit-and-lifter",
+   "title": "Build the satellite as a packed kit (about $166,470) and a second Starter Lifter (about $185,153, or less with a stored recovered booster core)",
+   "gate_before_send": [
+    "b01 receipts ok",
+    "cash >= 500000 (kit + lifter + fuel about 450,000)",
+    "Mission 1 launch receipt seen (its lifter is spent or recovered; a stored RecoveredBoosterCore cuts the lifter by 62 percent of the Stage 1 share)"
+   ],
+   "expect_receipts": [
+    "build_assembly ok, created_id kit-* (label beam_sat_1)",
+    "build_assembly ok, created_id asm-* (label starter_lifter_2)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "beam_sat_mk1",
+      "node_id": "earth_spaceport_america",
+      "packed": true,
+      "label": "beam_sat_1"
+     },
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "bp_starter_lifter_mk1",
+      "node_id": "earth_spaceport_america",
+      "label": "starter_lifter_2"
+     }
+    ],
+    "idempotency_key": "m2-b02-build-kit-and-lifter"
+   }
+  },
+  {
+   "id": "b03-bind-flight-and-buy-propellant",
+   "title": "Bind ascent and booster programs to the new lifter and buy propellant (about $98,700)",
+   "gate_before_send": [
+    "b02 receipts ok",
+    "home_weather.clearance is clear or caution",
+    "if the label does not resolve for bind_flight_software, resend the two binds with the asm-* from b02 and idempotency suffix -r1"
+   ],
+   "expect_receipts": [
+    "bind_flight_software ok x2",
+    "spot_trade ok x3 (inventory lox 415, lch4 91, lh2 16 at the pad)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "bind_flight_software",
+      "assembly_id": "starter_lifter_2",
+      "phase": "ascent",
+      "program_id": "ascent_v1"
+     },
+     {
+      "kind": "bind_flight_software",
+      "assembly_id": "starter_lifter_2",
+      "phase": "booster_landing",
+      "program_id": "booster_v1"
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lox",
+      "delta_tonnes": 415.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lch4",
+      "delta_tonnes": 91.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lh2",
+      "delta_tonnes": 16.0
+     }
+    ],
+    "idempotency_key": "m2-b03-bind-flight-and-buy-propellant"
+   }
+  },
+  {
+   "id": "b04-refuel-lifter",
+   "title": "Load both stages from pad inventory",
+   "gate_before_send": [
+    "b03 receipts ok"
+   ],
+   "expect_receipts": [
+    "refuel_assembly ok; telemetry fuel_t for starter_lifter_2 about 520"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "refuel_assembly",
+      "assembly_id": "starter_lifter_2",
+      "lox_tonnes": 414.07,
+      "lch4_tonnes": 90.2,
+      "lh2_tonnes": 15.73
+     }
+    ],
+    "idempotency_key": "m2-b04-refuel-lifter"
+   }
+  },
+  {
+   "id": "b05-launch",
+   "title": "Launch the second lifter with the beam satellite kit to leo_return",
+   "gate_before_send": [
+    "b04 receipt ok and fuel_t about 520",
+    "home_weather.clearance == clear (never weather_override)",
+    "wind_shear_ms low (ascent stand passed at <= this shear)",
+    "flight stand evidence for ascent_v1 at payload_mass_t 11.6 (see REPORT.md)"
+   ],
+   "expect_receipts": [
+    "launch_transit ok, created_id tr-*",
+    "flight_playback outcome success, booster_recovered noted",
+    "lifter in_transit false at leo_return (match.db telemetry)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "launch_transit",
+      "assembly_id": "starter_lifter_2",
+      "destination_node": "leo_return",
+      "launch_azimuth_deg": 47.72,
+      "kits": [
+       "beam_sat_1"
+      ]
+     }
+    ],
+    "idempotency_key": "m2-b05-launch"
+   }
+  },
+  {
+   "id": "b06-deploy-kit",
+   "title": "Unpack the kit in orbit",
+   "gate_before_send": [
+    "flight_playback outcome success",
+    "lifter node_id == leo_return and in_transit false"
+   ],
+   "expect_receipts": [
+    "deploy_kit ok, created_id asm-* (label beam_sat_1_leo); may arrive as command_queued first if not in high_gain_pass"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "deploy_kit",
+      "kit_id": "beam_sat_1",
+      "label": "beam_sat_1_leo"
+     }
+    ],
+    "idempotency_key": "m2-b06-deploy-kit"
+   }
+  },
+  {
+   "id": "b07-bind-autonomy-and-beam-policy",
+   "title": "Bind step_site and aim the beam at Earth demand",
+   "gate_before_send": [
+    "b06 receipt ok; if label resolution fails, resend with the asm-* from the b06 created_id and idempotency suffix -r1"
+   ],
+   "expect_receipts": [
+    "bind_site_autonomy ok",
+    "set_policy ok",
+    "then telemetry: power_ratio 1.0, bus_temp_k < 335, beamed_power_revenue_usd rising by about 1,300 per tick (2.97 MWh at 454 USD)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "beam_sat_1_leo",
+      "program_id": "beam_sat_autonomy_v1"
+     },
+     {
+      "kind": "set_policy",
+      "assembly_id": "beam_sat_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0,
+      "power_beam_target_node": "earth"
+     }
+    ],
+    "idempotency_key": "m2-b07-bind-autonomy-and-beam-policy"
+   }
+  }
+ ],
+ "fallbacks": [
+  {
+   "id": "f1-policy-without-target",
+   "when": "b07 set_policy rejected on power_beam_target_node, or beamed_power_revenue_usd still 0 after 3 ticks with power_ratio 1.0",
+   "request": {
+    "actions": [
+     {
+      "kind": "set_policy",
+      "assembly_id": "beam_sat_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0
+     }
+    ],
+    "idempotency_key": "m2-f1-policy-without-target"
+   }
+  },
+  {
+   "id": "f2-policy-target-leo",
+   "when": "f1 sent and revenue still 0 after 3 ticks: aim at the satellite's own node",
+   "request": {
+    "actions": [
+     {
+      "kind": "set_policy",
+      "assembly_id": "beam_sat_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0,
+      "power_beam_target_node": "leo_return"
+     }
+    ],
+    "idempotency_key": "m2-f2-policy-target-leo"
+   }
+  },
+  {
+   "id": "f3-dish",
+   "when": "f1 and f2 sent, revenue still 0, health 1.0, power_ratio 1.0: test dish gating (home pad dish upgrade, $250,000)",
+   "request": {
+    "actions": [
+     {
+      "kind": "build_earth_pad",
+      "spaceport_id": "earth_spaceport_america",
+      "with_ground_dish": true
+     }
+    ],
+    "idempotency_key": "m2-f3-dish"
+   }
+  }
+ ]
+}
