@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Tanker daemon: one Starter Lifter carries propellant as cargo to leo_return, where transfers draw it from our inventory.
+"""Supply-flight daemon: one Starter Lifter carries cargo, and optionally one packed kit, from the home pad to leo_return.
 
-  python3 ground/tanker.py --name tk1 --lox 11.3 --lh2 1.9 [--live]     # without --live it prints the plan and sends nothing
+  python3 ground/tanker.py --name y1 --azimuth 90 --cargo '{"avionics": 2.1}' --kit-blueprint yard_mk1 --kit-t 11.05 --autonomy yard_autonomy_v5 [--live]
+  Without --live it prints the plan and sends nothing. A kit is deployed and activated at leo_return, then the stage is scrapped.
 
 Each step is one batch under a deterministic key, written to the state file before it is sent. A step completes only on
 its own ok receipts. A failed receipt, a timeout, a weather scrub or a stream epoch change stops the daemon: nothing is
@@ -22,7 +23,7 @@ import env as _env  # noqa: E402
 import matchdb  # noqa: E402
 from client import Client, idempotency_key  # noqa: E402
 
-PAD, DEST, AZ = "earth_spaceport_america", "leo_return", 47.72
+DEST = "leo_return"
 FUEL_BUY = {"lox": 415.0, "lch4": 91.0, "lh2": 16.0}                      # proven Starter recipe (five flights)
 REFUEL = {"lox_tonnes": 414.07, "lch4_tonnes": 90.2, "lh2_tonnes": 15.73}
 TIMEOUT_TICKS, ARRIVE_TICKS, CASH_FLOOR = 30, 40, 1_500_000.0
@@ -33,22 +34,29 @@ def log(event, **kw):
     print(json.dumps({"t": time.strftime("%H:%M:%S"), "event": event, **kw}), flush=True)
 
 
-def steps(name, lox, lh2, st):
-    asm = st.get("asm", "<asm>")
+def steps(name, cargo, st, PAD, AZ, kit_bp=None, autonomy=None):
+    asm, kit, sat = st.get("asm", "<asm>"), st.get("kit", "<kit>"), st.get("sat", "<sat>")
+    klabel = name + "_kit"
     return [
-        ("build", [{"kind": "build_assembly", "blueprint_id": "bp_starter_lifter_mk1", "node_id": PAD, "label": name}],
-         [rf"built '{re.escape(name)}' \((asm[\w-]+)\)"]),
+        ("build", [{"kind": "build_assembly", "blueprint_id": "bp_starter_lifter_mk1", "node_id": PAD, "label": name}]
+         + ([{"kind": "build_assembly", "blueprint_id": kit_bp, "node_id": PAD, "packed": True, "label": klabel}] if kit_bp else []),
+         [rf"built '{re.escape(name)}' \((asm[\w-]+)\)"] + ([rf"packed payload kit '{re.escape(klabel)}' \((kit[\w-]+)"] if kit_bp else [])),
         ("upload", [{"kind": "upload_flight_software", "name": PROGRAM, "phase": "ascent",
                      "source": (HERE.parent / "flight" / "ascent" / f"{PROGRAM}.py").read_text()}],
          [rf"uploaded Ascent flight software '{PROGRAM}' \(gnc-"]),
         ("bind", [{"kind": "bind_flight_software", "assembly_id": asm, "phase": "ascent", "program_id": PROGRAM}],
          [rf"bound .*'{PROGRAM}'.* to {re.escape(asm)}\b"]),
-        ("buy", [{"kind": "spot_trade", "node_id": PAD, "commodity": c, "delta_tonnes": round(t + {"lox": lox, "lh2": lh2}.get(c, 0.0), 2)}
-                 for c, t in FUEL_BUY.items()], [rf"bought [\d.]+t {c} at {PAD}" for c in FUEL_BUY]),
+        ("buy", [{"kind": "spot_trade", "node_id": PAD, "commodity": c, "delta_tonnes": round(FUEL_BUY.get(c, 0.0) + cargo.get(c, 0.0), 2)}
+                 for c in sorted(set(FUEL_BUY) | set(cargo))], [rf"bought [\d.]+t {c} at {PAD}" for c in sorted(set(FUEL_BUY) | set(cargo))]),
         ("refuel", [{"kind": "refuel_assembly", "assembly_id": asm, **REFUEL}],
          [rf"refueled {re.escape(asm)} at {PAD}: onboard now 5(19|20)\.\d+t total"]),
         ("launch", [{"kind": "launch_transit", "assembly_id": asm, "destination_node": DEST, "launch_azimuth_deg": AZ,
-                     "cargo": {"lox": lox, "lh2": lh2}}], [r"ORBIT ACHIEVED"]),
+                     **({"cargo": cargo} if cargo else {}), **({"kits": [kit]} if kit_bp else {})}], [r"ORBIT ACHIEVED"]),
+    ] + ([("deploy", [{"kind": "deploy_kit", "kit_id": kit, "label": name + "_yard"}],
+           [rf"deployed kit \S+ as '{re.escape(name)}_yard' \((asm[\w-]+)\)"]),
+          ("activate", [{"kind": "bind_site_autonomy", "assembly_id": sat, "program_id": autonomy},
+                        {"kind": "set_policy", "assembly_id": sat, "enabled": True, "duty_cycle": 1.0}],
+           [r"bound Edge Site Autonomy", r"updated policy on"])] if kit_bp else []) + [
         ("scrap", [{"kind": "scrap_assembly", "assembly_id": asm}], [rf"scrapped '{re.escape(name)}' \({re.escape(asm)}\)"]),
     ]
 
@@ -56,18 +64,24 @@ def steps(name, lox, lh2, st):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
-    ap.add_argument("--lox", type=float, required=True)
-    ap.add_argument("--lh2", type=float, required=True)
+    ap.add_argument("--cargo", default="{}", help='JSON of commodity tonnes carried to leo_return, e.g. {"lox": 11.3, "lh2": 1.9}')
+    ap.add_argument("--azimuth", type=float, required=True)
+    ap.add_argument("--kit-blueprint", help="also build this blueprint as a packed kit, carry, deploy and activate it")
+    ap.add_argument("--autonomy", help="site autonomy program bound to the deployed kit")
+    ap.add_argument("--kit-t", type=float, default=0.0)
     ap.add_argument("--live", action="store_true")
     a = ap.parse_args(argv)
-    if a.lox + a.lh2 > 13.5:
-        print("cargo above the 13.5 t cap"); return 2
+    cargo = json.loads(a.cargo)
+    if sum(cargo.values()) + a.kit_t > 13.2 or bool(a.kit_blueprint) != bool(a.autonomy):
+        print("payload above the stand-tested 13.2 t, or a kit without an autonomy program"); return 2
     cfg = _env.load()
     db, client = matchdb.connect(cfg["db"]), Client(cfg["api"], cfg["token"])
     path = HERE / "state" / f"tanker-{a.name}.json"
     st = json.loads(path.read_text()) if path.exists() else {"done": [], "epoch": matchdb.head(db)[0]}
+    PAD = matchdb.pulse_in_epoch(db, matchdb.head(db)[0])["data"]["home_spaceport_id"]
+    plan = lambda: steps(a.name, cargo, st, PAD, a.azimuth, a.kit_blueprint, a.autonomy)  # noqa: E731
     if not a.live:
-        print(json.dumps([{"step": n, "actions": acts} for n, acts, _ in steps(a.name, a.lox, a.lh2, st)], indent=1)); return 0
+        print(json.dumps([{"step": n, "actions": acts} for n, acts, _ in plan()], indent=1)); return 0
 
     def save():
         path.parent.mkdir(exist_ok=True)
@@ -78,7 +92,7 @@ def main(argv=None) -> int:
 
     if st.get("stopped"):
         return halt("already stopped: " + st["stopped"] + " (edit the state file only after checking the game state)")
-    for name, _, _ in steps(a.name, a.lox, a.lh2, st):
+    for name, _, _ in plan():
         if name in st["done"]:
             continue
         epoch, seq = matchdb.head(db)
@@ -94,7 +108,7 @@ def main(argv=None) -> int:
                     break
                 log("HOLD_WEATHER", clearance=w["clearance"], shear=round(w["wind_shear_ms"], 1)); time.sleep(5)
             epoch, seq = matchdb.head(db)
-        _, acts, expect = next(s for s in steps(a.name, a.lox, a.lh2, st) if s[0] == name)
+        _, acts, expect = next(s for s in plan() if s[0] == name)
         pend = st.get("pending")
         if not pend or pend["step"] != name:  # first time: record before sending
             pend = {"step": name, "key": idempotency_key("tanker", a.name, name, epoch), "seq": seq, "tick": pulse["tick"]}
@@ -116,6 +130,10 @@ def main(argv=None) -> int:
                 return halt(f"no receipt for step {name} within {TIMEOUT_TICKS} ticks; not re-sent")
         if name == "build":
             st["asm"] = re.search(expect[0], str(hits[0]["data"]["summary"])).group(1)
+            if a.kit_blueprint:
+                st["kit"] = re.search(expect[1], str(hits[1]["data"]["summary"])).group(1)
+        if name == "deploy":
+            st["sat"] = re.search(expect[0], str(hits[0]["data"]["summary"])).group(1)
         if name == "launch":  # the cargo counts only once the stage has arrived
             t0 = matchdb.latest_tick(db, epoch)
             rx = re.compile(rf"^{re.escape(st['asm'])} arrived at {DEST}\b")
