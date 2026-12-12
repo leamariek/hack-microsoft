@@ -124,7 +124,7 @@ def order_overrides(doc: dict, qualified: dict, policy: dict, profiles_dir: Path
         "autonomy_program": pay["autonomy_program"], "stage_autonomy_program": prof.get("stage_autonomy_program"),
         "per_rocket_t": prof["per_rocket_t"], "refuel_t": prof["refuel_t"], "fuel_full_t": float(prof["fuel_full_t"]),
         "est_cost": est_cost, "kits_per_rocket": k, "wave_max": 1, "max_waves": rockets,
-        "spend_cap": min(est, float(policy["spend_cap_usd"])),
+        "spend_cap": min(est + 1.0, float(policy["spend_cap_usd"])),  # +1: the order carries the estimate rounded to a dollar
         "cash_floor": max(float(policy["cash_floor_usd"]), C.DEFAULTS["cash_floor"]),
         "max_collision_risk_pct": float(policy["max_collision_risk_pct"]),
         "transfer_max_dv_kms": dprof.get("transfer_max_dv_kms"), "transfer_windows": dprof.get("transfer_windows"),
