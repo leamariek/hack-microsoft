@@ -27,3 +27,4 @@ agents/swarm/swarm.db*
 agents/swarm/journal.db*
 agents/swarm/status.json
 agents/swarm/STOP
+cockpit/data/*.log

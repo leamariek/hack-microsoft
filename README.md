@@ -61,6 +61,19 @@ Measured on the match server. The agents' skill and the repository rules point h
 | Avionics bought on Earth | About $34,600 per tonne. Every module needs some, scrapping yields none |
 | M3 (Martin's three-stage, 1,060 t) | Reaches orbit with 53 t left: not enough to take a 7.8 t satellite on to GEO |
 
+## Cockpit
+
+![Star Flex cockpit](cockpit/docs/screenshots/cockpit-0030.jpg)
+
+The bridge console shows the swarm at work: the seven crew members and their latest decisions, the guard's ruling, the fleet on its orbits in a 3D viewscreen, cash against the floor, rank and the ground log. It reads the status endpoint only and never sends a command.
+
+```bash
+python3 ground/status.py --port 1214 --db ground/match2.db   # read-only status endpoint
+cd cockpit && STATUS_URL=http://127.0.0.1:1214/status node server.js
+```
+
+Open `http://localhost:1213` in full screen. Details: [cockpit/README.md](cockpit/README.md).
+
 ## Running it
 
 Requires Python 3.12, `uv` and tmux. Settings come from the process environment, then from `.env` (gitignored):
@@ -93,6 +106,7 @@ Live flight needs an approval file that names the exact order and its hash (`gro
 | `payload/` | Satellite blueprints and onboard `step_site` programs with their stand results |
 | `ops/` | Operator tools: shipyard fabrication, transfer scan, satellite keeper |
 | `martin/` | Martin's ground segment: sandbox world, swarm, governor, ops portal |
+| `cockpit/` | Bridge console: live stage dashboard of the swarm, its decisions, the guard and the fleet in 3D |
 | `deploy/` | Dockerfile, supervisor and deploy script for Azure Container Apps |
 | `.claude/` | The engineering subagent and its qualification skill |
 
