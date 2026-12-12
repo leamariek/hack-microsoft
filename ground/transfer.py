@@ -33,6 +33,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     for f in ("--asm", "--kit", "--label"):
         ap.add_argument(f, required=True)
+    ap.add_argument("--autonomy", default=AUTONOMY)
     ap.add_argument("--live", action="store_true")
     a = ap.parse_args()
     cfg = _env.load()
@@ -77,7 +78,7 @@ def main() -> int:
         client.send_actions(acts, idempotency_key("transfer", a.asm, "try", last))
         time.sleep(7)
         got = matchdb.receipts_in_epoch(db, epoch, seq)
-        ok = [g for g in got if g["data"].get("ok")]
+        ok = [g for g in got if g["data"].get("ok") and a.asm in str(g["data"].get("summary"))]  # only our own departure
         if ok:
             departed = True
             log("DEPARTED", tick=ok[0]["tick"], summary=str(ok[0]["data"].get("summary"))[:300])
@@ -95,7 +96,7 @@ def main() -> int:
         return 1
     sat = re.search(r"\((asm[\w-]+)\)", str(dep[0]["data"]["summary"])).group(1)
     log("DEPLOYED", sat=sat)
-    send("activate", [{"kind": "bind_site_autonomy", "assembly_id": sat, "program_id": AUTONOMY},
+    send("activate", [{"kind": "bind_site_autonomy", "assembly_id": sat, "program_id": a.autonomy},
                       {"kind": "set_policy", "assembly_id": sat, "enabled": True, "duty_cycle": 1.0}],
          [r"bound Edge Site Autonomy", r"updated policy on"])
     send("scrap", [{"kind": "scrap_assembly", "assembly_id": a.asm}], [r"scrapped "])
