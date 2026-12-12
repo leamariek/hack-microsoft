@@ -1,6 +1,6 @@
 {
-  "_note": "Lea's envelope. Spend cap removed by Lea 2026-12-12 13:37 PST ('the cap has to be removed'): the cash floor is the money limit, lowered by Lea to $1.0M at 15:10 PST. Risk limit 6% outside LEO with the autonomy-stand gate, locked. Agents propose, guard.py enforces, only the executor sends.",
-  "max_collision_risk_pct": 6.0,
+  "_note": "Lea's envelope. Spend cap removed by Lea 2026-12-12 13:37 PST ('the cap has to be removed'): the cash floor is the money limit, lowered by Lea to $1.0M at 15:10 PST. Risk limit 15% outside LEO (raised by Lea 15:20 PST to fly geo_ring) with the autonomy-stand gate, locked. Agents propose, guard.py enforces, only the executor sends.",
+  "max_collision_risk_pct": 15.0,
   "forbidden_nodes": [
     "leo_return",
     "leo_freeflyer",
