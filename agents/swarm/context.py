@@ -91,4 +91,25 @@ def options_table() -> list[dict]:
     if not f.exists():
         return []
     keep = ("option", "vehicle", "launches", "sats", "orbit", "cash_usd", "per_sat_usd", "rev_per_tick", "note")
-    return [{k: o.get(k) for k in keep} for o in json.loads(f.read_text())]
+    rows = [{k: o.get(k) for k in keep} for o in json.loads(f.read_text())]
+    return qualified_options() + rows
+
+
+def qualified_options() -> list[dict]:
+    """Delivery options for vehicles that passed the stand, priced from their flight profile (rocket, fuel, kit, 5% margin)."""
+    q = json.loads((ROOT / "agents" / "swarm" / "qualified.json").read_text())
+    out = []
+    for f in sorted((ROOT / "ground" / "profiles").glob("*.json")):
+        p = json.loads(f.read_text())
+        v = q["vehicles"].get(p.get("rocket_blueprint"))
+        if not v:
+            continue
+        for dest in p.get("destinations", {}):
+            if dest not in v["to"]:
+                continue
+            for name, pay in p.get("payloads", {}).items():
+                cost = round((p["est_cost"]["rocket"] + p["est_cost"]["fuel"] + pay["kit_usd"]) * 1.05)
+                out.append({"option": f"QUALIFIED {p['rocket_blueprint']} with 1 {name} satellite", "vehicle": p["rocket_blueprint"],
+                            "launches": 1, "sats": p.get("max_kits_per_rocket", 1), "orbit": dest, "cash_usd": cost, "per_sat_usd": cost,
+                            "rev_per_tick": None, "note": "stand-qualified; cost from the flight profile incl. 5% margin; use this cost in est_cost_usd"})
+    return out

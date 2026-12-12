@@ -54,8 +54,9 @@ def main(argv) -> int:
         return refuse("program file not found")
     src = prog.read_text()
     sha = hashlib.sha256(src.encode()).hexdigest()
-    lint = subprocess.run([sys.executable, str(ROOT / "flight" / "ascent" / "lint_vm.py"), str(prog), "step"],
-                          capture_output=True, text=True, timeout=60)
+    # martin/tools/lint_vm.py follows the VM spec (it accepts `import math`, which the server compiles)
+    lint = subprocess.run([sys.executable, str(ROOT / "martin" / "tools" / "lint_vm.py"), str(prog.resolve()), "step"],
+                          capture_output=True, text=True, timeout=60, cwd=str(ROOT / "martin"))
     if "OK" not in lint.stdout:
         return refuse("lint failed: " + (lint.stdout + lint.stderr)[-300:])
     try:

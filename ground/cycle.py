@@ -3,18 +3,39 @@
 
   python3 ground/cycle.py --dry-run                  # reads match.db only, prints the next batch, sends nothing
   python3 ground/cycle.py --live [--resume]          # lead only, needs ground/state/cycle_approval.json
+  python3 ground/cycle.py --dry-run --order agents/swarm/orders/order-<tick>.json [--qualified FILE]
+  python3 ground/cycle.py --live --order agents/swarm/orders/order-<tick>.json [--resume]
 
-One wave flies K rockets (K = cash and cap permitting, at most 4: the server allows 4 surface launches per tick).
-Phases, each one batch of at most 64 actions, each sent only after the previous one is confirmed:
+--order flies a mission order the guard accepted. order_adapter.py turns the order, agents/swarm/qualified.json,
+agents/swarm/policy.json and the vehicle profile ground/profiles/<vehicle>.json into the cycle configuration and
+refuses an order it cannot fly. Live mode still needs ground/state/cycle_approval.json with "approved": true and
+"order": "<order file name>"; the approval may only tighten spend_cap, cash_floor, max_waves and wave_max. Each
+order keeps its own state in ground/state/orders/<order>/, one daemon at a time (ground/state/cycle.lock).
 
-  build   rocket + packed kit per rocket                 (spends)
-  bind    ascent flight software on each rocket
-  buy     propellant at the pad                          (spends)
-  refuel  load the rockets from pad inventory
-  launch  weather gated, never weather_override          (scrub: hold, re-send under a new key)
-  arrive  no send: waits for "<rocket> arrived at leo_return" in the CURRENT stream epoch
-  deploy  deploy_kit at the destination
-  activate bind autonomy, set_policy, scrap the spent stage
+One wave flies K rockets (K = cash and cap permitting, at most 4: the server allows 4 surface launches per tick),
+each carrying kits_per_rocket packed kits. Phases, each one batch of at most 64 actions, each sent only after the
+previous one is confirmed:
+
+  build    rocket + packed kits per rocket                (spends)
+  bind     ascent flight software on each rocket
+  buy      propellant at the pad                          (spends)
+  refuel   load the rockets from pad inventory
+  launch   weather gated, never weather_override          (scrub: hold, re-send under a new key)
+           with a staging node: only when a transfer window opens within staging_wait_ticks of the LEO arrival
+  arrive   no send: waits for "<rocket> arrived at <first node>" in the CURRENT stream epoch
+  transfer only with staging_node: launch_transit from the LEO node to the destination with an explicit
+           tof_hours and the kits, sent so it executes on the window's departure tick (deploy window)
+  arrive_final  no send: waits for "<rocket> arrived at <destination>" in the current epoch
+  deploy   deploy_kit at the destination
+  activate bind autonomy, set_policy per satellite, scrap the spent stage at the destination
+
+Transfer windows: transfer_windows (list of {depart_tick, tof_hours}) or, with transfer_max_dv_kms, the patched-conic
+solver in astro/solver (per departure tick the tof_hours of least dv; a tick is a window when that dv is at or below
+the limit). The server evaluates Lambert at the tick the action executes, so tof_hours is only valid for its tick:
+a missed window is never sent late, the next window is taken under a new key.
+
+Receipt texts: every expected receipt and event carries a shape. Shapes never seen in ground/match.db are marked
+UNVERIFIED in the dry run and logged at start (today: everything at the destination outside LEO).
 
 Safety rules (each one has a test in ground/tests/test_cycle.py):
 - State is a JSON file written before every send. A restart re-sends the same idempotency key (deduplicated by
@@ -52,11 +73,23 @@ from client import ApiError, idempotency_key  # noqa: E402
 
 STATE_DIR = Path(__file__).resolve().parent / "state"
 SCRUB_RE = re.compile(r"scrub|weather hold|held on pad|aborted safely", re.I)
-PHASES = ["build", "bind", "buy", "refuel", "launch", "arrive", "deploy", "activate"]
+PHASES = ["build", "bind", "buy", "refuel", "launch", "arrive", "transfer", "arrive_final", "deploy", "activate"]
 PRE_LAUNCH = {"build", "bind", "buy", "refuel", "launch"}
 FLAG_PHASE = {"asm": "build", "kit": "build", "bound": "bind", "fueled": "refuel", "launched": "launch",
-              "arrived": "arrive", "sat": "deploy", "autonomy": "activate", "policy": "activate", "scrapped": "activate"}
+              "arrived": "arrive", "stage_auto": "transfer", "departed": "transfer", "arrived_final": "arrive_final",
+              "sat": "deploy", "autonomy": "activate", "policy": "activate", "scrapped": "activate"}
 MAX_PER_TICK_LAUNCHES = 4
+TICK_HOURS = 8.64
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def flag_phase(name: str) -> str:
+    """Phase that writes a flag. Per-kit flags carry an index: kit1, sat1, autonomy1, policy1."""
+    return FLAG_PHASE.get(re.sub(r"\d+$", "", name), "activate")
+
+
+def sfx(j: int) -> str:
+    return str(j) if j else ""
 
 DEFAULTS = {
     "approved": False, "max_waves": 0, "wave_max": 1, "cash_floor": 500000.0, "spend_cap": 0.0,
@@ -74,6 +107,11 @@ DEFAULTS = {
     "max_collision_risk_pct": 15.0, "risk_poll_ticks": 10,
     # Receipts of our other senders (ops/keeper.py repairs) share the stream: they are skipped, never matched.
     "ignore_receipt_re": r"robotic repair|off-Earth repair|cannot be field-repaired",
+    # Beyond LEO. staging_node null: direct mission, the launch destination is the destination.
+    "order": None, "kits_per_rocket": 1, "staging_node": None, "stage_autonomy_program": None,
+    "transfer_windows": None, "transfer_max_dv_kms": None, "transfer_mode": None, "transfer_send_lead_ticks": 1,
+    "ascent_ticks": 1, "staging_wait_ticks": 4, "max_staging_wait_ticks": 60, "window_wait_ticks": 600,
+    "window_horizon_ticks": 400, "max_staging_risk_pct": None,
 }
 
 
@@ -121,24 +159,103 @@ def validate_live(cfg: dict) -> list[str]:
         errs.append(f"wave_max must be 1..{MAX_PER_TICK_LAUNCHES} (server cap: 4 surface launches per tick)")
     if cfg["cash_floor"] < 0:
         errs.append("cash_floor must be >= 0")
+    if not 1 <= int(cfg["kits_per_rocket"]) <= 8:
+        errs.append("kits_per_rocket must be 1..8")
+    if cfg.get("staging_node"):
+        if cfg["staging_node"] == cfg["destination"]:
+            errs.append("staging_node equals destination")
+        if not cfg.get("transfer_windows") and not cfg.get("transfer_max_dv_kms"):
+            errs.append("staging_node needs transfer_windows or transfer_max_dv_kms for an explicit tof_hours")
+        if cfg.get("max_collision_risk_pct") is None:
+            errs.append("a mission beyond LEO needs the debris gate on its destination (max_collision_risk_pct)")
+        if not cfg["max_staging_wait_ticks"] > 0:
+            errs.append("max_staging_wait_ticks must be > 0")
     return errs
+
+
+# ---------------------------------------------------------------- transfer windows
+
+def solver_windows(origin: str, dest: str, lo: int, hi: int, max_dv_kms: float, cache: dict | None = None) -> list[dict]:
+    """Departure ticks in [lo, hi] whose least-dv tof_hours (astro/solver patched conics) is within max_dv_kms."""
+    sys.path.insert(0, str(ROOT / "astro" / "solver"))
+    from ephemeris import Ephemeris, default_catalog_path  # noqa: E402
+    from transfer import Transfer  # noqa: E402
+    cache = cache if cache is not None else {}
+    key = (origin, dest)
+    if key not in cache:
+        cache[key] = {"T": Transfer(Ephemeris(default_catalog_path()), origin, dest), "ticks": {}}
+    T, memo = cache[key]["T"], cache[key]["ticks"]
+    out = []
+    for tk in range(lo, hi + 1):
+        if tk not in memo:
+            best = (1e9, None)
+            tof = 1.0
+            while tof < 40.0:
+                r = T.evaluate(tk, tof)
+                if r and r["dv_total"] < best[0]:
+                    best = (r["dv_total"], tof)
+                tof += 0.1 if tof < 12 else 0.5
+            if best[1] is not None:
+                a, b = max(1.0, best[1] - 0.2), best[1] + 0.2
+                for k in range(41):
+                    tf = a + (b - a) * k / 40.0
+                    r = T.evaluate(tk, tf)
+                    if r and r["dv_total"] < best[0]:
+                        best = (r["dv_total"], tf)
+            memo[tk] = best
+        dv, tof = memo[tk]
+        if tof is not None and dv <= max_dv_kms:
+            out.append({"depart_tick": tk, "tof_hours": round(tof, 3), "dv_kms": round(dv, 3), "source": "solver"})
+    return out
+
+
+def transfer_windows(cfg: dict, lo: int, hi: int, cache: dict | None = None) -> list[dict]:
+    """Windows with depart_tick in [lo, hi], earliest first. tof_hours must be inside the server range 1..200000."""
+    if hi < lo:
+        return []
+    if cfg.get("transfer_windows"):
+        wins = [dict(x) for x in cfg["transfer_windows"] if lo <= int(x["depart_tick"]) <= hi]
+    elif cfg.get("transfer_max_dv_kms"):
+        wins = solver_windows(cfg["staging_node"], cfg["destination"], lo, hi, float(cfg["transfer_max_dv_kms"]), cache)
+    else:
+        return []
+    return sorted((w for w in wins if 1.0 <= float(w["tof_hours"]) <= 200000.0), key=lambda w: int(w["depart_tick"]))
 
 
 # ---------------------------------------------------------------- planning (pure, shared with --dry-run)
 
-def labels(wave_no: int, i: int, attempt: int) -> dict:
+def labels(wave_no: int, i: int, attempt: int, j: int = 0) -> dict:
     s = f"r{attempt}" if attempt else ""
-    return {"rocket": f"rk{wave_no}_{i}{s}", "kit": f"kt{wave_no}_{i}{s}", "sat": f"sat{wave_no}_{i}{s}"}
+    k = f"k{j}" if j else ""
+    return {"rocket": f"rk{wave_no}_{i}{s}", "kit": f"kt{wave_no}_{i}{k}{s}", "sat": f"sat{wave_no}_{i}{k}{s}"}
 
 
 def _flag(r: dict, name: str):
     return (r.get("f") or {}).get(name)
 
 
+def kpr(cfg: dict) -> int:
+    return int(cfg.get("kits_per_rocket") or 1)
+
+
+def first_node(cfg: dict) -> str:
+    """Where the Earth launch arrives: the staging LEO node, or the destination of a direct mission."""
+    return cfg.get("staging_node") or cfg["destination"]
+
+
+def dest_arrival_flag(cfg: dict) -> str:
+    return "arrived_final" if cfg.get("staging_node") else "arrived"
+
+
+def kit_ids(cfg: dict, r: dict) -> list:
+    return [_flag(r, f"kit{sfx(j)}")["v"] for j in range(kpr(cfg))]
+
+
 def unit_cost(cfg: dict, learned: dict | None) -> float:
+    """Estimated cost of one rocket with its kits and propellant."""
     c = dict(cfg["est_cost"])
     c.update(learned or {})
-    return c["rocket"] + c["kit"] + c["fuel"]
+    return c["rocket"] + kpr(cfg) * c["kit"] + c["fuel"]
 
 
 def fuel_chunks(cfg: dict, k: int) -> list[dict]:
@@ -152,22 +269,70 @@ def fuel_chunks(cfg: dict, k: int) -> list[dict]:
     return out
 
 
+def shapes(cfg: dict) -> dict:
+    """Receipt and event texts with every id generalized: the forms checked against what match.db has seen.
+
+    A node name stays concrete where the text changes meaning with it (arrival, deploy and scrap at the destination)."""
+    node, dest, first = cfg["node"], cfg["destination"], first_node(cfg)
+    e = re.escape
+    out = {
+        "rocket_build": ("receipt", rf"^built '[^']+' \((asm[\w-]+)\) at {e(node)}\b"),
+        "kit_build": ("receipt", r"^packed payload kit '[^']+' \((kit[\w-]+)"),
+        "bind": ("receipt", r"^bound Ascent GNC '[^']+'.* to \S+"),
+        "refuel": ("receipt", rf"^refueled \S+ at {e(node)}: onboard now [\d.]+t total"),
+        "launch": ("receipt", r"^ORBIT ACHIEVED"),
+        "arrive": ("event", rf"^\S+ arrived at {e(first)} from {e(node)}\b"),
+        "deploy": ("receipt", rf"^deployed kit \S+ as '[^']+' \(asm[\w-]+\) at {e(dest)}\b"),
+        "autonomy": ("receipt", r"^bound Edge Site Autonomy '[^']+'.* to \S+"),
+        "policy": ("receipt", r"^updated policy on \S+"),
+        "scrap": ("receipt", rf"^scrapped .*\bat {e(dest)}\b"),
+    }
+    for com in cfg["per_rocket_t"]:
+        out[f"buy_{com}"] = ("receipt", rf"^bought [\d.]+t {e(com)} at {e(node)} for \$")
+    if cfg.get("staging_node"):
+        # the server's text for an orbital transfer has never been seen: the shape is our guess
+        out["transfer"] = ("receipt", rf"(?i)\b{e(dest)}\b.*\b(transfer|transit|depart|burn|eta)|"
+                                      rf"(?i:transfer|transit|depart|burn).*\b{e(dest)}\b")
+        out["arrive_final"] = ("event", rf"^\S+ arrived at {e(dest)} from {e(first)}\b")
+        if cfg.get("stage_autonomy_program"):
+            out["stage_auto"] = ("receipt", r"^bound Edge Site Autonomy '[^']+'.* to \S+")
+    return out
+
+
+def verify_shapes(db, cfg: dict) -> dict:
+    """Per shape: how often match.db (every epoch) has seen it. Never seen: UNVERIFIED."""
+    rec = [(t, str(json.loads(d).get("summary"))) for t, d in
+           db.execute("SELECT tick, data FROM packets WHERE kind='action_receipt' ORDER BY stream_epoch, seq")]
+    ev = [(t, str(json.loads(d).get("message"))) for t, d in
+          db.execute("SELECT tick, data FROM packets WHERE kind='event' ORDER BY stream_epoch, seq")]
+    out = {}
+    for tag, (kind, pat) in shapes(cfg).items():
+        rx = re.compile(pat)
+        hits = [(t, x) for t, x in (rec if kind == "receipt" else ev) if rx.search(x)]
+        out[tag] = {"kind": kind, "shape": pat, "seen": len(hits), "status": "verified" if hits else "UNVERIFIED",
+                    "example": {"tick": hits[-1][0], "text": hits[-1][1][:160]} if hits else None}
+    return out
+
+
 def plan_phase(phase: str, cfg: dict, w: dict) -> list[dict]:
     """Items still missing for this phase. Empty list means the phase is complete."""
-    node, dest = cfg["node"], cfg["destination"]
+    node, dest, first = cfg["node"], cfg["destination"], first_node(cfg)
     plan = []
     for r in w["rockets"]:
-        i, lab = r["i"], labels(w["no"], r["i"], w["attempt"])
+        i = r["i"]
+        lab = labels(w["no"], i, w["attempt"])
         if phase == "build" and not _flag(r, "asm"):
             plan.append({"tag": "rocket_build", "r": i, "critical": True,
                          "a": {"kind": "build_assembly", "blueprint_id": cfg["rocket_blueprint"], "node_id": node,
                                "label": lab["rocket"]},
                          "re": rf"built '{re.escape(lab['rocket'])}' \((asm[\w-]+)\)"})
-        if phase == "build" and not _flag(r, "kit"):
-            plan.append({"tag": "kit_build", "r": i, "critical": True,
-                         "a": {"kind": "build_assembly", "blueprint_id": cfg["sat_blueprint"], "node_id": node,
-                               "packed": True, "label": lab["kit"]},
-                         "re": rf"packed payload kit '{re.escape(lab['kit'])}' \((kit[\w-]+)"})
+        for j in range(kpr(cfg)):
+            lj = labels(w["no"], i, w["attempt"], j)
+            if phase == "build" and not _flag(r, f"kit{sfx(j)}"):
+                plan.append({"tag": "kit_build", "r": i, "flag": f"kit{sfx(j)}", "critical": True,
+                             "a": {"kind": "build_assembly", "blueprint_id": cfg["sat_blueprint"], "node_id": node,
+                                   "packed": True, "label": lj["kit"]},
+                             "re": rf"packed payload kit '{re.escape(lj['kit'])}' \((kit[\w-]+)"})
         if phase == "bind" and not _flag(r, "bound"):
             progs = [("ascent", cfg["ascent_program"])] + ([("booster_landing", cfg["booster_program"])]
                                                           if cfg.get("booster_program") else [])
@@ -180,23 +345,45 @@ def plan_phase(phase: str, cfg: dict, w: dict) -> list[dict]:
             plan.append({"tag": "refuel", "r": i, "critical": True,
                          "a": {"kind": "refuel_assembly", "assembly_id": _flag(r, "asm")["v"], **cfg["refuel_t"]},
                          "re": rf"refueled {re.escape(_flag(r, 'asm')['v'])} at {re.escape(node)}: onboard now ([\d.]+)t total"})
-        if phase == "deploy" and not _flag(r, "sat"):
-            plan.append({"tag": "deploy", "r": i, "critical": True,
-                         "a": {"kind": "deploy_kit", "kit_id": _flag(r, "kit")["v"], "label": lab["sat"]},
-                         "re": rf"deployed kit \S+ as '{re.escape(lab['sat'])}' \((asm[\w-]+)\) at {re.escape(dest)}\b"})
+        if phase == "transfer" and not _flag(r, "departed"):
+            asm, win = _flag(r, "asm")["v"], w.get("transfer")
+            if win is None:
+                raise ValueError("transfer planned without a chosen window")
+            if cfg.get("stage_autonomy_program") and not _flag(r, "stage_auto"):
+                # the spent stage is an off-Earth assembly until it is scrapped: it gets a step_site program too
+                plan.append({"tag": "stage_auto", "r": i, "critical": False,
+                             "a": {"kind": "bind_site_autonomy", "assembly_id": asm,
+                                   "program_id": cfg["stage_autonomy_program"]},
+                             "re": rf"bound Edge Site Autonomy '{re.escape(cfg['stage_autonomy_program'])}'.* to {re.escape(asm)}\b"})
+            a = {"kind": "launch_transit", "assembly_id": asm, "destination_node": dest,
+                 "tof_hours": float(win["tof_hours"]), "kits": kit_ids(cfg, r)}
+            if cfg.get("transfer_mode"):
+                a["transfer_mode"] = cfg["transfer_mode"]
+            # UNVERIFIED text: an ok receipt must name the stage, the destination or a transfer word
+            plan.append({"tag": "transfer", "r": i, "critical": True, "a": a,
+                         "re": rf"(?i)\b{re.escape(asm)}\b|\b{re.escape(dest)}\b|transfer|transit|depart|burn"})
+        if phase == "deploy":
+            for j in range(kpr(cfg)):
+                lj = labels(w["no"], i, w["attempt"], j)
+                if not _flag(r, f"sat{sfx(j)}"):
+                    plan.append({"tag": "deploy", "r": i, "flag": f"sat{sfx(j)}", "critical": True,
+                                 "a": {"kind": "deploy_kit", "kit_id": _flag(r, f"kit{sfx(j)}")["v"], "label": lj["sat"]},
+                                 "re": rf"deployed kit \S+ as '{re.escape(lj['sat'])}' \((asm[\w-]+)\) at {re.escape(dest)}\b"})
         if phase == "activate":
-            sat = _flag(r, "sat")["v"] if _flag(r, "sat") else None
-            if sat and not _flag(r, "autonomy"):
-                plan.append({"tag": "autonomy", "r": i, "critical": True,
-                             "a": {"kind": "bind_site_autonomy", "assembly_id": sat, "program_id": cfg["autonomy_program"]},
-                             "re": rf"bound Edge Site Autonomy '{re.escape(cfg['autonomy_program'])}'.* to {re.escape(sat)}\b"})
-            if sat and not _flag(r, "policy"):
-                plan.append({"tag": "policy", "r": i, "critical": True,
-                             "a": {"kind": "set_policy", "assembly_id": sat, "enabled": True, "duty_cycle": 1.0},
-                             "re": rf"updated policy on {re.escape(sat)}\b"})
-            if not _flag(r, "scrapped"):
+            for j in range(kpr(cfg)):
+                sat = _flag(r, f"sat{sfx(j)}")["v"] if _flag(r, f"sat{sfx(j)}") else None
+                if sat and not _flag(r, f"autonomy{sfx(j)}"):
+                    plan.append({"tag": "autonomy", "r": i, "flag": f"autonomy{sfx(j)}", "critical": True,
+                                 "a": {"kind": "bind_site_autonomy", "assembly_id": sat, "program_id": cfg["autonomy_program"]},
+                                 "re": rf"bound Edge Site Autonomy '{re.escape(cfg['autonomy_program'])}'.* to {re.escape(sat)}\b"})
+                if sat and not _flag(r, f"policy{sfx(j)}"):
+                    plan.append({"tag": "policy", "r": i, "flag": f"policy{sfx(j)}", "critical": True,
+                                 "a": {"kind": "set_policy", "assembly_id": sat, "enabled": True, "duty_cycle": 1.0},
+                                 "re": rf"updated policy on {re.escape(sat)}\b"})
+            if not _flag(r, "scrapped") and not _flag(r, "scrap_failed"):
                 plan.append({"tag": "scrap", "r": i, "critical": False,
-                             "a": {"kind": "scrap_assembly", "assembly_id": _flag(r, "asm")["v"]}, "re": r".*"})
+                             "a": {"kind": "scrap_assembly", "assembly_id": _flag(r, "asm")["v"]},
+                             "re": rf"scrapped .*\b{re.escape(_flag(r, 'asm')['v'])}\b"})
     if phase == "buy":
         for ch in fuel_chunks(cfg, len(w["rockets"])):
             if ch["id"] not in w.get("bought", {}):
@@ -208,24 +395,32 @@ def plan_phase(phase: str, cfg: dict, w: dict) -> list[dict]:
         todo = [r for r in w["rockets"] if not _flag(r, "launched")][:MAX_PER_TICK_LAUNCHES]
         for r in todo:
             plan.append({"tag": "launch", "r": r["i"], "critical": True,
-                         "a": {"kind": "launch_transit", "assembly_id": _flag(r, "asm")["v"], "destination_node": dest,
-                               "launch_azimuth_deg": cfg["azimuth_deg"], "kits": [_flag(r, "kit")["v"]]},
+                         "a": {"kind": "launch_transit", "assembly_id": _flag(r, "asm")["v"], "destination_node": first,
+                               "launch_azimuth_deg": cfg["azimuth_deg"], "kits": kit_ids(cfg, r)},
                          "re": r"ORBIT ACHIEVED"})
     return plan
 
 
 def phase_complete(phase: str, cfg: dict, w: dict) -> bool:
+    staged = bool(cfg.get("staging_node"))
     if phase == "arrive":
         return all(_flag(r, "arrived") for r in w["rockets"])
+    if phase == "transfer":
+        return not staged or all(_flag(r, "departed") for r in w["rockets"])
+    if phase == "arrive_final":
+        return not staged or all(_flag(r, "arrived_final") for r in w["rockets"])
+    if phase == "deploy":
+        return all(_flag(r, f"sat{sfx(j)}") for r in w["rockets"] for j in range(kpr(cfg)))
     if phase == "activate":
-        return all(_flag(r, "sat") and _flag(r, "autonomy") and _flag(r, "policy")
+        return all(all(_flag(r, f"sat{sfx(j)}") and _flag(r, f"autonomy{sfx(j)}") and _flag(r, f"policy{sfx(j)}")
+                       for j in range(kpr(cfg)))
                    and (_flag(r, "scrapped") or _flag(r, "scrap_failed")) for r in w["rockets"])
     return not plan_phase(phase, cfg, w)
 
 
 def new_wave(no: int, k: int) -> dict:
     return {"no": no, "k": k, "attempt": 0, "step": None, "n_steps": {}, "bought": {}, "disposal_failed": [],
-            "rockets": [{"i": i, "f": {}} for i in range(k)]}
+            "transfer": None, "rockets": [{"i": i, "f": {}} for i in range(k)]}
 
 
 def wave_cost(w: dict) -> float:
@@ -254,10 +449,13 @@ class CycleDaemon:
         self.logf = state_dir / "cycle.log.jsonl"
         self.resume = resume
         self._seen = (matchdb.head(db)[0], matchdb.latest_tick(db))
+        self._start_tick = self._seen[1]
         self._last_adv = float("-inf")  # stale until the feed is seen advancing: a frozen feed at start sends nothing
         self._held = set()
         self._risk = None  # {"tick", "risk_pct", "debris_t"} of the destination, from the catalog
         self._risk_try_tick = None
+        self._stage_risk = None  # same for the staging node of a mission beyond LEO
+        self._wincache = {}
         self._ignore = re.compile(cfg["ignore_receipt_re"]) if cfg.get("ignore_receipt_re") else None
         self.st = json.loads(self.path.read_text()) if self.path.exists() else {
             "version": 1, "session": f"s{int(time.time())}", "status": "new", "reason": None, "epoch": None,
@@ -307,32 +505,63 @@ class CycleDaemon:
             got = [g for g in got if not self._ignore.search(str(g["data"].get("summary")))]
         return got
 
-    def debris_ok(self) -> bool:
-        """True when the destination's collision risk is known, fresh and within the limit."""
+    def debris_ok(self, now: bool = False) -> bool:
+        """True when the destination's collision risk is known, fresh and within the limit.
+
+        now=True (right before a launch or transfer that commits the mission): the reading must be from this tick;
+        at most one extra catalog pull per tick, and only when the cached reading already says go."""
         lim = self.cfg.get("max_collision_risk_pct")
         if lim is None:
             return True
         t, every = self.tick(), max(1, int(self.cfg["risk_poll_ticks"]))
-        if self._risk_try_tick is None or t - self._risk_try_tick >= every or t < self._risk_try_tick:
+        if now and not self.debris_ok():
+            return False
+        if now and self._risk is not None and self._risk["tick"] == t:
+            return True
+        if self._risk_try_tick is None or t - self._risk_try_tick >= every or t < self._risk_try_tick or (
+                now and t != self._risk_try_tick):
             self._risk_try_tick = t
             try:
                 cat = self.client.catalog()
-                node = next((n for n in cat.get("nodes") or [] if n.get("id") == self.cfg["destination"]), None)
+                nodes = {n.get("id"): n for n in cat.get("nodes") or []}
+                node = nodes.get(self.cfg["destination"])
                 if node is not None and node.get("collision_risk_pct") is not None:
                     self._risk = {"tick": t, "risk_pct": float(node["collision_risk_pct"]),
                                   "debris_t": node.get("orbital_debris_t")}
                     self.st["debris"] = {**self._risk, "limit_pct": lim, "node": self.cfg["destination"]}
-                    self.save()
+                stg = nodes.get(self.cfg.get("staging_node"))
+                if stg is not None and stg.get("collision_risk_pct") is not None:
+                    self._stage_risk = {"tick": t, "risk_pct": float(stg["collision_risk_pct"])}
+                    self.st["staging_debris"] = {**self._stage_risk, "node": self.cfg["staging_node"],
+                                                 "limit_pct": self.cfg.get("max_staging_risk_pct")}
+                self.save()
             except Exception as e:  # no reading is a hold, never a go
                 self.log("CATALOG_ERROR", error=type(e).__name__)
         r = self._risk
-        fresh = r is not None and 0 <= t - r["tick"] <= 3 * every
+        fresh = r is not None and 0 <= t - r["tick"] <= (0 if now else 3 * every)
         if fresh and r["risk_pct"] <= lim:
             self._release("HOLD_DEBRIS")
             return True
         self._hold_log("HOLD_DEBRIS", node=self.cfg["destination"], limit_pct=lim,
                        risk_pct=r["risk_pct"] if fresh else None, debris_t=r["debris_t"] if fresh else None)
         return False
+
+    def staging_ok(self) -> bool:
+        """Optional gate on the LEO staging node, read by the same catalog pull as debris_ok (call that first)."""
+        lim = self.cfg.get("max_staging_risk_pct")
+        if lim is None or not self.cfg.get("staging_node"):
+            return True
+        r, every = self._stage_risk, max(1, int(self.cfg["risk_poll_ticks"]))
+        fresh = r is not None and 0 <= self.tick() - r["tick"] <= 3 * every
+        if fresh and r["risk_pct"] <= lim:
+            self._release("HOLD_STAGING_DEBRIS")
+            return True
+        self._hold_log("HOLD_STAGING_DEBRIS", node=self.cfg["staging_node"], limit_pct=lim,
+                       risk_pct=r["risk_pct"] if fresh else None)
+        return False
+
+    def windows(self, lo, hi):
+        return transfer_windows(self.cfg, lo, hi, self._wincache)
 
     def _hold_log(self, name, **kw):
         if name not in self._held:
@@ -391,8 +620,8 @@ class CycleDaemon:
         phase = self._phase()
         if phase is None:
             return self._close_wave()
-        if phase == "arrive":
-            self._wait_arrival()
+        if phase in ("arrive", "arrive_final"):
+            self._wait_arrival(phase)
         else:
             self._send_phase(phase)
         return None
@@ -429,7 +658,7 @@ class CycleDaemon:
                 self._idle()
                 continue
             self._release("HOLD_STALE")
-            if not self.debris_ok():
+            if not self.debris_ok() or not self.staging_ok():
                 self._idle()
                 continue
             per = unit_cost(cfg, self.st["unit"]) * cfg["cost_margin"]
@@ -464,7 +693,8 @@ class CycleDaemon:
         if w["k"] and cost:
             fuel = sum(b.get("cost", 0) for b in w["bought"].values())
             rocket = [r["f"]["asm"]["cost"] for r in w["rockets"] if (r["f"].get("asm") or {}).get("cost")]
-            kit = [r["f"]["kit"]["cost"] for r in w["rockets"] if (r["f"].get("kit") or {}).get("cost")]
+            kit = [r["f"][f"kit{sfx(j)}"]["cost"] for r in w["rockets"] for j in range(kpr(self.cfg))
+                   if (r["f"].get(f"kit{sfx(j)}") or {}).get("cost")]
             if rocket and kit and fuel:
                 self.st["unit"] = {"rocket": sum(rocket) / len(rocket), "kit": sum(kit) / len(kit), "fuel": fuel / w["k"]}
         self.st["spent_closed"] += cost
@@ -472,7 +702,8 @@ class CycleDaemon:
         self.st["launches"] += w["k"]
         self.st["next_wave"] = w["no"] + 1
         self.st["last_wave_tick"] = self.tick()
-        rec = {"wave": w["no"], "k": w["k"], "cost": cost, "sats": [r["f"]["sat"]["v"] for r in w["rockets"]],
+        rec = {"wave": w["no"], "k": w["k"], "cost": cost, "node": self.cfg["destination"],
+               "sats": [r["f"][f"sat{sfx(j)}"]["v"] for r in w["rockets"] for j in range(kpr(self.cfg))],
                "tick": self.tick(), "epoch": self.epoch()}
         self.st["history"] = (self.st["history"] + [rec])[-50:]
         failed = w["disposal_failed"]
@@ -494,7 +725,7 @@ class CycleDaemon:
         u = dict(self.cfg["est_cost"])
         u.update(self.st["unit"] or {})
         k = self.w["k"]
-        return {"build": k * (u["rocket"] + u["kit"]), "buy": k * u["fuel"]}.get(phase, 0.0) * self.cfg["cost_margin"]
+        return {"build": k * (u["rocket"] + kpr(self.cfg) * u["kit"]), "buy": k * u["fuel"]}.get(phase, 0.0) * self.cfg["cost_margin"]
 
     def _gate(self, phase):
         t0 = self.tick()
@@ -516,6 +747,9 @@ class CycleDaemon:
             if phase in PRE_LAUNCH and not self.debris_ok():
                 self._idle()
                 continue
+            if phase in PRE_LAUNCH and not self.staging_ok():
+                self._idle()
+                continue
             d = p["data"]
             est = self._spend_est(phase)
             if est and d["cash"] - est < self.cfg["cash_floor"]:
@@ -532,8 +766,18 @@ class CycleDaemon:
                     self._idle()
                     continue
                 self._release("HOLD_WEATHER")
+                if self.cfg.get("staging_node") and not (self._launch_window_ok(t0) and self.debris_ok(now=True)):
+                    self._idle()
+                    continue
+            if phase == "transfer":
+                win = self._transfer_window()
+                if win is None or not self.debris_ok(now=True):
+                    self._idle()
+                    continue
+                self.w["transfer"] = win
             if phase == "deploy":
-                bad = [r for r in self.w["rockets"] if not _flag(r, "sat") and not self._arrival_ok(r, d)]
+                bad = [r for r in self.w["rockets"] if not phase_complete("deploy", self.cfg, {"rockets": [r]})
+                       and not self._arrival_ok(r, d, dest_arrival_flag(self.cfg), self.cfg["destination"])]
                 if bad:
                     self._hold_log("HOLD_ARRIVAL", rockets=[_flag(r, "asm")["v"] for r in bad])
                     if self.tick() - t0 > self.cfg["arrival_timeout_ticks"]:
@@ -544,6 +788,40 @@ class CycleDaemon:
                 self._release("HOLD_ARRIVAL")
             self._release("HOLD_CASH")
             return
+
+    def _launch_window_ok(self, t0) -> bool:
+        """Launch only when a transfer window opens soon after the LEO arrival: a stage left at LEO is exposed."""
+        c, now = self.cfg, self.tick()
+        earliest = now + 1 + int(c["ascent_ticks"]) + int(c["transfer_send_lead_ticks"])
+        wins = self.windows(earliest, earliest + int(c["staging_wait_ticks"]))
+        if wins:
+            self._release("HOLD_WINDOW")
+            return True
+        nxt = self.windows(earliest, earliest + int(c["window_horizon_ticks"]))
+        self._hold_log("HOLD_WINDOW", phase="launch", next_window=nxt[0] if nxt else None)
+        if now - t0 > c["window_wait_ticks"]:
+            raise Halt(f"no transfer window to {c['destination']} within {c['staging_wait_ticks']} ticks of a LEO "
+                       f"arrival for {c['window_wait_ticks']} ticks; rockets stay fueled on the pad, lead decides")
+        return False
+
+    def _transfer_window(self):
+        """The window to send now (current tick = departure - lead), None to wait. Halts when none is left in time."""
+        c, now = self.cfg, self.tick()
+        lead = int(c["transfer_send_lead_ticks"])
+        arr_t = max(_flag(r, "arrived")["t"] for r in self.w["rockets"] if _flag(r, "arrived"))
+        # a run started after the arrival (--resume after this halt) gets a fresh budget from its own start
+        base = max(arr_t, self._start_tick)
+        wins = self.windows(now + lead, base + int(c["max_staging_wait_ticks"]))
+        if not wins:
+            raise Halt(f"no transfer window to {c['destination']} left within {c['max_staging_wait_ticks']} ticks of the "
+                       f"arrival at {c['staging_node']} (tick {arr_t}): stage and kits wait there, lead decides "
+                       "(restart with --resume takes the next window)")
+        win = wins[0]
+        if now == int(win["depart_tick"]) - lead:
+            self._release("HOLD_WINDOW")
+            return win
+        self._hold_log("HOLD_WINDOW", phase="transfer", window=win)
+        return None
 
     # ---- send a phase
     def _send_phase(self, phase):
@@ -559,8 +837,12 @@ class CycleDaemon:
                 key = idempotency_key("cyc", self.st["session"], w["no"], phase, f"e{e}a{w['attempt']}n{n}")
                 w["step"] = {"phase": phase, "key": key, "epoch": e, "cursor_seq": matchdb.head(self.db)[1],
                              "sent_tick": self.tick(), "state": "sending", "plan": plan}
+                if phase == "transfer":
+                    w["step"]["depart_tick"] = int(w["transfer"]["depart_tick"])
                 self.save()  # persisted before the send: a crash re-sends the same key
             step = w["step"]
+            if step["state"] == "sending" and step["phase"] == "transfer" and not self._transfer_still_sendable(step):
+                continue
             if step["state"] == "sending":
                 self._post(step)
             res = self._await(step)
@@ -570,6 +852,28 @@ class CycleDaemon:
                 self.log("RECEIPT_SCRUB", wave=w["no"])
                 continue
             return
+
+    def _transfer_still_sendable(self, step) -> bool:
+        """A transfer persisted but maybe never posted (crash). tof_hours holds only for its departure tick:
+        past it, a receipt means it was delivered (await it), none means it never ran (new window, new key)."""
+        lead = int(self.cfg["transfer_send_lead_ticks"])
+        while True:
+            self._sync()
+            now = self.tick()
+            if now <= step["depart_tick"] - lead:
+                return True
+            if self._receipts(step["epoch"], step["cursor_seq"]):
+                step["state"] = "sent"
+                self.save()
+                return True
+            if now > step["depart_tick"]:  # its execution tick has passed with no receipt: never delivered
+                self.log("TRANSFER_WINDOW_MISSED", key=step["key"], depart_tick=step["depart_tick"], tick=now)
+                self.w["step"], self.w["transfer"] = None, None
+                self.save()
+                return False
+            if self.stop_mode() == "hard":
+                raise Halt("hard stop file while checking a persisted transfer", "stop_file")
+            self._idle()
 
     def _post(self, step):
         actions = [p["a"] for p in step["plan"]]
@@ -615,6 +919,10 @@ class CycleDaemon:
                     errs.append(err)
             elif pa["tag"] == "launch" and SCRUB_RE.search(summ):
                 scrub = True
+            elif pa["tag"] == "stage_auto":
+                # the stage still flies the transfer and is scrapped right after deploy at the destination
+                self.w["rockets"][pa["r"]]["f"]["stage_auto"] = {"t": g["tick"], "e": step["epoch"], "failed": summ}
+                self.log("NONCRITICAL_FAILURE", tag=pa["tag"], summary=summ)
             elif not pa["critical"]:
                 self.w["disposal_failed"].append(_flag(self.w["rockets"][pa["r"]], "asm")["v"])
                 self.w["rockets"][pa["r"]]["f"]["scrap_failed"] = {"t": g["tick"], "e": step["epoch"], "v": summ}
@@ -638,7 +946,7 @@ class CycleDaemon:
         if tag == "rocket_build":
             r["f"]["asm"] = {**base, "v": m.group(1), "cost": cost}
         elif tag == "kit_build":
-            r["f"]["kit"] = {**base, "v": m.group(1), "cost": cost}
+            r["f"][pa.get("flag", "kit")] = {**base, "v": m.group(1), "cost": cost}
         elif tag == "bind":
             r["f"]["bound"] = base
         elif tag == "buy":
@@ -649,60 +957,79 @@ class CycleDaemon:
             r["f"]["fueled"] = base
         elif tag == "launch":
             r["f"]["launched"] = {**base, "trn": d.get("created_id")}
+        elif tag == "stage_auto":
+            r["f"]["stage_auto"] = base
+        elif tag == "transfer":
+            win = w.get("transfer") or {}
+            r["f"]["departed"] = {**base, "trn": d.get("created_id"), "cost": cost, "depart_tick": win.get("depart_tick"),
+                                  "tof_hours": pa["a"]["tof_hours"], "summary": str(d.get("summary"))[:300]}
+            # the text is UNVERIFIED until this receipt: keep it for the shape table
+            self.log("TRANSFER_RECEIPT", rocket=pa["a"]["assembly_id"], tick=g["tick"], summary=str(d.get("summary"))[:300])
+            if win.get("depart_tick") is not None and g["tick"] != win["depart_tick"]:
+                self.log("TRANSFER_OFF_WINDOW", rocket=pa["a"]["assembly_id"], executed_tick=g["tick"],
+                         window_tick=win["depart_tick"], tof_hours=pa["a"]["tof_hours"])
         elif tag == "deploy":
-            r["f"]["sat"] = {**base, "v": m.group(1)}
+            r["f"][pa.get("flag", "sat")] = {**base, "v": m.group(1)}
         elif tag == "autonomy":
-            r["f"]["autonomy"] = base
+            r["f"][pa.get("flag", "autonomy")] = base
         elif tag == "policy":
-            r["f"]["policy"] = base
+            r["f"][pa.get("flag", "policy")] = base
         elif tag == "scrap":
             r["f"]["scrapped"] = base
         return None
 
     # ---- arrival
-    def _at_destination(self, asm, pulse_data) -> bool:
+    def _at_node(self, asm, pulse_data, node) -> bool:
         for x in pulse_data.get("assemblies", []):
             if x.get("assembly_id") == asm:
-                return x.get("node_id") == self.cfg["destination"] and not x.get("in_transit")
+                return x.get("node_id") == node and not x.get("in_transit")
         return False
 
-    def _arrival_ok(self, r, pulse_data) -> bool:
-        a = _flag(r, "arrived")
+    def _arrival_ok(self, r, pulse_data, flag="arrived", node=None) -> bool:
+        a = _flag(r, flag)
         if not a:
             return False
         if a["e"] == self.epoch():
             return True  # arrival event seen in the current epoch
         # the arrival predates a rollback (tick before the discarded window): current-epoch state is the evidence
-        return self._at_destination(_flag(r, "asm")["v"], pulse_data)
+        return self._at_node(_flag(r, "asm")["v"], pulse_data, node or first_node(self.cfg))
 
-    def _wait_arrival(self):
-        w = self.w
-        t_launch = max(_flag(r, "launched")["t"] for r in w["rockets"])
+    def _wait_arrival(self, phase="arrive"):
+        w, c = self.w, self.cfg
+        if phase == "arrive":
+            flag, node, origin, src, extra = "arrived", first_node(c), "launched", c["node"], 0
+        else:
+            flag, node, origin, src = "arrived_final", c["destination"], "departed", c["staging_node"]
+            extra = math.ceil(max(_flag(r, "departed")["tof_hours"] for r in w["rockets"]) / TICK_HOURS)
+        t0 = max(_flag(r, origin)["t"] for r in w["rockets"])
+        timeout = c["arrival_timeout_ticks"] + extra
         while True:
             self._sync()
             e = self.epoch()
             evs = matchdb.events_in_epoch(self.db, e, 0)
             p = self.pulse()
             for r in w["rockets"]:
-                if _flag(r, "arrived"):
+                if _flag(r, flag):
                     continue
                 asm = _flag(r, "asm")["v"]
-                rx = re.compile(rf"^{re.escape(asm)} arrived at {re.escape(self.cfg['destination'])}\b")
-                hit = next((ev for ev in evs if rx.search(str(ev["data"].get("message")))), None)
+                rx = re.compile(rf"^{re.escape(asm)} arrived at {re.escape(node)}\b")
+                hit = next((ev for ev in evs if ev["tick"] >= _flag(r, origin)["t"]
+                            and rx.search(str(ev["data"].get("message")))), None)
                 if hit:
-                    r["f"]["arrived"] = {"t": hit["tick"], "e": e}
-                    self.log("ARRIVED", rocket=asm, tick=hit["tick"], epoch=e)
-                elif p and _flag(r, "launched")["e"] != e and self._at_destination(asm, p["data"]):
-                    # launched before a rollback that kept the launch: no event replayed, state shows it there
-                    r["f"]["arrived"] = {"t": p["tick"], "e": _flag(r, "launched")["e"]}
-                    self.log("ARRIVED_BY_STATE", rocket=asm, tick=p["tick"], epoch=e)
+                    r["f"][flag] = {"t": hit["tick"], "e": e}
+                    self.log("ARRIVED", rocket=asm, node=node, tick=hit["tick"], epoch=e)
+                elif p and _flag(r, origin)["e"] != e and self._at_node(asm, p["data"], node):
+                    # moved before a rollback that kept the move: no event replayed, state shows it there
+                    r["f"][flag] = {"t": p["tick"], "e": _flag(r, origin)["e"]}
+                    self.log("ARRIVED_BY_STATE", rocket=asm, node=node, tick=p["tick"], epoch=e)
             self.save()
-            if phase_complete("arrive", self.cfg, w):
+            if phase_complete(phase, c, w):
                 return
-            if self.tick() - t_launch > self.cfg["arrival_timeout_ticks"]:
-                missing = [_flag(r, "asm")["v"] for r in w["rockets"] if not _flag(r, "arrived")]
-                raise Halt(f"no arrival evidence in epoch {e} for {missing} within {self.cfg['arrival_timeout_ticks']} "
-                           "ticks of launch; deploy NOT sent")
+            if self.tick() - t0 > timeout:
+                missing = [_flag(r, "asm")["v"] for r in w["rockets"] if not _flag(r, flag)]
+                nxt = "transfer" if phase == "arrive" and c.get("staging_node") else "deploy"
+                raise Halt(f"no arrival evidence at {node} in epoch {e} for {missing} within {timeout} ticks of "
+                           f"{'launch' if phase == 'arrive' else 'the transfer'} from {src}; {nxt} NOT sent")
             if self.stop_mode() == "hard":
                 raise Halt("hard stop file while waiting for arrival", "stop_file")
             self._idle()
@@ -757,7 +1084,7 @@ class CycleDaemon:
         for r in w["rockets"]:
             for name, f in r["f"].items():
                 if isinstance(f, dict) and f["e"] != new_epoch and rb is not None and f["t"] >= rb:
-                    i = PHASES.index(FLAG_PHASE.get(name, "activate"))
+                    i = PHASES.index(flag_phase(name))
                     first = i if first is None else min(first, i)
         for cid, b in w["bought"].items():
             if rb is not None and b["t"] >= rb:
@@ -767,15 +1094,87 @@ class CycleDaemon:
             return None
         for r in w["rockets"]:
             for name in list(r["f"]):
-                if PHASES.index(FLAG_PHASE.get(name, "activate")) >= first:
+                if PHASES.index(flag_phase(name)) >= first:
                     del r["f"][name]
         if first <= PHASES.index("buy"):
             w["bought"] = {}
+        if first <= PHASES.index("transfer"):
+            w["transfer"] = None
         w["disposal_failed"] = []
         return PHASES[first]
 
 
 # ---------------------------------------------------------------- dry run
+
+FAKE_FLAG = {"bind": "bound", "refuel": "fueled", "launch": "launched", "transfer": "departed", "stage_auto": "stage_auto",
+             "scrap": "scrapped"}
+
+
+def _shape_tag(pa) -> str:
+    return f"buy_{pa['a']['commodity']}" if pa["tag"] == "buy" else pa["tag"]
+
+
+def preview_mission(cfg: dict, wave_no: int, k: int, now_tick: int, checks: dict, cache: dict | None = None,
+                    pre_launch_ticks: int = 10) -> dict:
+    """Every batch of one wave in order, with placeholder ids, the transfer window a launch near now would take,
+    and per expected receipt whether its text was ever seen in match.db. Pure: sends and writes nothing."""
+    w = new_wave(wave_no, k)
+    batches, info = [], {}
+    launch_tick = now_tick + pre_launch_ticks
+    if cfg.get("staging_node"):
+        lead, asc = int(cfg["transfer_send_lead_ticks"]), int(cfg["ascent_ticks"])
+        horizon = int(cfg["window_horizon_ticks"])
+        wins = transfer_windows(cfg, launch_tick + 1 + asc + lead, launch_tick + 1 + asc + lead + horizon, cache)
+        good = None
+        for win in wins:  # the launch gate holds until a window opens within staging_wait_ticks of the arrival
+            lt = max(launch_tick, int(win["depart_tick"]) - int(cfg["staging_wait_ticks"]) - 1 - asc - lead)
+            if lt + 1 + asc + lead <= int(win["depart_tick"]):
+                good = (lt, win)
+                break
+        info["transfer_window"] = good[1] if good else None
+        info["est_launch_send_tick"] = good[0] if good else None
+        info["next_windows"] = wins[:5]
+        w["transfer"] = good[1] if good else None
+    for phase in PHASES:
+        if phase in ("arrive", "arrive_final"):
+            if phase == "arrive_final" and not cfg.get("staging_node"):
+                continue
+            node = first_node(cfg) if phase == "arrive" else cfg["destination"]
+            tag = phase
+            batches.append({"phase": phase, "send": False, "wait_for": f"<rocket> arrived at {node} (current epoch)",
+                            "receipt_text": checks.get(tag, {}).get("status")})
+            for r in w["rockets"]:
+                r["f"]["arrived" if phase == "arrive" else "arrived_final"] = {"t": 0, "e": 0}
+            continue
+        if phase == "transfer" and (not cfg.get("staging_node") or w["transfer"] is None):
+            if cfg.get("staging_node"):
+                batches.append({"phase": phase, "send": False, "blocked": "no transfer window in the horizon"})
+            continue
+        plan = plan_phase(phase, cfg, w)
+        batch = {"phase": phase, "send": True, "n_actions": len(plan), "actions": [pa["a"] for pa in plan],
+                 "expect": [{"tag": pa["tag"], "re": pa["re"],
+                             "receipt_text": checks.get(_shape_tag(pa), {}).get("status", "UNVERIFIED")} for pa in plan]}
+        if phase == "transfer":
+            batch["window"] = w["transfer"]
+            batch["send_at_tick"] = int(w["transfer"]["depart_tick"]) - int(cfg["transfer_send_lead_ticks"])
+        batches.append(batch)
+        for pa in plan:
+            r = w["rockets"][pa["r"]] if pa["r"] is not None else None
+            fake = {"t": 0, "e": 0}
+            if pa["tag"] == "rocket_build":
+                r["f"]["asm"] = {**fake, "v": f"<asm of {pa['a']['label']}>"}
+            elif pa["tag"] == "kit_build":
+                r["f"][pa["flag"]] = {**fake, "v": f"<kit of {pa['a']['label']}>"}
+            elif pa["tag"] == "deploy":
+                r["f"][pa["flag"]] = {**fake, "v": f"<asm of {pa['a']['label']}>"}
+            elif pa["tag"] in ("autonomy", "policy"):
+                r["f"][pa["flag"]] = fake
+            elif pa["tag"] == "buy":
+                w["bought"][pa["chunk"]] = fake
+            else:
+                r["f"][FAKE_FLAG[pa["tag"]]] = {**fake, "tof_hours": pa["a"].get("tof_hours", 0)}
+    return {**info, "batches": batches}
+
 
 def dry_run(cfg: dict, db, state_dir: Path = STATE_DIR) -> dict:
     """Reads match.db and the state file. Writes nothing, imports no client, sends nothing."""
@@ -846,8 +1245,27 @@ def dry_run(cfg: dict, db, state_dir: Path = STATE_DIR) -> dict:
                 "arrive": "no send: arrival event in the current stream epoch",
                 "deploy": "deploy_kit with the kit id from the build receipt, only after arrival",
                 "activate": "bind autonomy, set_policy, scrap the spent stage"}
-    out["following"] = [{"phase": x, "what": ph_notes[x]} for x in PHASES if x != phase]
+    ph_notes.update({"arrive": f"no send: arrival event at {first_node(cfg)} in the current stream epoch",
+                     "transfer": f"launch_transit {cfg.get('staging_node')} -> {cfg['destination']} with explicit "
+                                 "tof_hours and the kits, executing on the window's departure tick",
+                     "arrive_final": f"no send: arrival event at {cfg['destination']} in the current epoch",
+                     "activate": "bind autonomy, set_policy, scrap the spent stage at the destination"})
+    out["following"] = [{"phase": x, "what": ph_notes[x]} for x in PHASES if x != phase
+                        and (cfg.get("staging_node") or x not in ("transfer", "arrive_final"))]
     out["preview_only"] = preview
+    checks = verify_shapes(db, cfg)
+    out["receipt_texts"] = {t: {"status": c["status"], "seen": c["seen"], "kind": c["kind"]} for t, c in checks.items()}
+    out["unverified"] = sorted(t for t, c in checks.items() if c["status"] == "UNVERIFIED")
+    out["mission"] = {"destination": cfg["destination"], "staging_node": cfg.get("staging_node"),
+                      "kits_per_rocket": kpr(cfg), "max_waves": cfg["max_waves"], "order": cfg.get("order"),
+                      "debris_limit_pct": cfg.get("max_collision_risk_pct")}
+    out["mission_plan"] = preview_mission(cfg, wave["no"], len(wave["rockets"]), out["tick"], checks)
+    tb = next((b for b in out["mission_plan"]["batches"] if b["phase"] == "transfer"), None)
+    if tb is not None:
+        out["transfer_batch"] = tb
+        if not tb.get("send"):
+            out["blockers"].append("no transfer window found in the horizon")
+            out["go"] = False
     return out
 
 
@@ -865,28 +1283,55 @@ def main(argv=None) -> int:
     ap.add_argument("--spend-cap", type=float)
     ap.add_argument("--max-waves", type=int)
     ap.add_argument("--status-port", type=int, default=0)
+    ap.add_argument("--order", help="a guard-accepted order file (agents/swarm/orders/order-*.json)")
+    ap.add_argument("--qualified", help="dry run only: another qualified.json (examples, what-if)")
     a = ap.parse_args(argv)
-    sd = Path(a.state_dir)
+    root_sd = Path(a.state_dir)
     over = {k: v for k, v in {"wave_max": a.wave_max, "cash_floor": a.cash_floor, "spend_cap": a.spend_cap,
                               "max_waves": a.max_waves}.items() if v is not None}
     import env
     cfg_env = env.load()
     db = matchdb.connect(cfg_env["db"])
+    if a.qualified and not a.dry_run:
+        print("REFUSED: --qualified is for dry runs; live flies only what agents/swarm/qualified.json lists", file=sys.stderr)
+        return 1
+    if a.order:
+        import order_adapter as OA
+        sd = root_sd / "orders" / Path(a.order).stem
+        try:
+            cfg, report = OA.build(Path(a.order), approval_path=root_sd / "cycle_approval.json", tighten=over,
+                                   qualified_path=Path(a.qualified) if a.qualified else None)
+        except OA.OrderRefused as e:
+            if a.dry_run:
+                print(json.dumps({"dry_run": True, "sent": False, "go": False, "order": a.order, "refused": e.errors},
+                                 indent=1))
+                return 0
+            print("REFUSED: " + "; ".join(e.errors), file=sys.stderr)
+            return 1
+    else:
+        sd = root_sd
+        cfg, report = load_config(root_sd / "cycle_approval.json", over), None
     if a.dry_run:
-        cfg = load_config(sd / "cycle_approval.json", over)
-        print(json.dumps(dry_run(cfg, db, sd), indent=1))
+        out = dry_run(cfg, db, sd)
+        if report:
+            out["order"] = report
+            if report.get("order_tick") is not None:
+                report["order_age_ticks"] = out["tick"] - int(report["order_tick"])
+            out["blockers"] = [b for b in out["blockers"] if not b.startswith("no approval file")]
+            out["blockers"] += report["approval_errors"]
+            out["go"] = not out["blockers"]
+        print(json.dumps(out, indent=1))
         return 0
-    cfg = load_config(sd / "cycle_approval.json", over)
-    errs = validate_live(cfg)
+    errs = validate_live(cfg) + (report["approval_errors"] if report else [])
     if errs:
         print("REFUSED: " + "; ".join(errs), file=sys.stderr)
         return 1
     sd.mkdir(parents=True, exist_ok=True)
-    lock = open(sd / "cycle.lock", "w")
+    lock = open(root_sd / "cycle.lock", "w")  # one cycle daemon across all orders: they spend the same cash
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        print("REFUSED: another cycle daemon holds ground/state/cycle.lock", file=sys.stderr)
+        print(f"REFUSED: another cycle daemon holds {root_sd / 'cycle.lock'}", file=sys.stderr)
         return 1
     from client import Client
     if a.status_port:
@@ -895,6 +1340,9 @@ def main(argv=None) -> int:
         srv = status.make_server(cfg_env["db"], "127.0.0.1", a.status_port, state_dir=sd)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
     d = CycleDaemon(cfg, Client(cfg_env["api"], cfg_env["token"]), db, sd, resume=a.resume)
+    unv = sorted(t for t, c in verify_shapes(db, cfg).items() if c["status"] == "UNVERIFIED")
+    if unv:
+        d.log("UNVERIFIED_TEXTS", tags=unv, note="never seen in match.db: a mismatch stops the daemon loudly")
     res = d.run()
     return 0 if res == "finished" else 2
 

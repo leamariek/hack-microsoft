@@ -6,6 +6,14 @@
         "leo_return"
       ],
       "evidence": "five flights, ticks 1419 to 1605"
+    },
+    "bp-38341": {
+      "to": [
+        "meo_ring",
+        "geo_ring"
+      ],
+      "evidence": "agents/swarm/evidence/stand-bp-38341-1797110892.json",
+      "note": "meo_lifter_m3, 7.8 t payload: one beam_sat_1t per launch"
     }
   },
   "programs": {
@@ -13,11 +21,18 @@
       "phase": "ascent",
       "vehicle": "bp_starter_lifter_mk1",
       "evidence": "gnc-37417, five flights"
+    },
+    "ascent_m3c": {
+      "phase": "ascent",
+      "vehicle": "bp-38341",
+      "file": "martin/design/ascent_m3c.py",
+      "sha256": "6200c9d6de0f5a6a9c47a417e3cd6f45fef741e37de43f7cee9b3b7aa5ef839f",
+      "evidence": "agents/swarm/evidence/stand-bp-38341-1797110892.json"
     }
   },
-  "stand_runs_used": 0,
+  "stand_runs_used": 2,
   "autonomy": {
-    "step_site_v5": {
+    "compute_sat_autonomy_v5": {
       "file": "payload/survive/step_site_v5.py",
       "scenarios": [
         "kessler_debris",
@@ -30,7 +45,8 @@
         "payload/survive/s3_conjunction_v5.json",
         "payload/survive/s4_high_heat_v5.json",
         "payload/survive/s5_cme_v5.json"
-      ]
+      ],
+      "server_id": "edge-37738"
     }
   },
   "_note_autonomy": "program -> scenarios it survived on the paid autonomy stand, with the saved responses."

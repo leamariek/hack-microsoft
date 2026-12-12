@@ -1,0 +1,48 @@
+{
+ "_note": "EXAMPLE ONLY for the order dry run: heavy_kick_g2 and ascent_k3 are NOT qualified. The live daemon refuses --qualified.",
+ "vehicles": {
+  "bp_starter_lifter_mk1": {
+   "to": [
+    "leo_return"
+   ],
+   "evidence": "five flights, ticks 1419 to 1605"
+  },
+  "heavy_kick_g2": {
+   "to": [
+    "geo_ring"
+   ],
+   "evidence": "EXAMPLE, no stand run"
+  }
+ },
+ "programs": {
+  "ascent_v1": {
+   "phase": "ascent",
+   "vehicle": "bp_starter_lifter_mk1",
+   "evidence": "gnc-37417, five flights"
+  },
+  "ascent_k3": {
+   "phase": "ascent",
+   "vehicle": "heavy_kick_g2",
+   "evidence": "EXAMPLE, no stand run"
+  }
+ },
+ "stand_runs_used": 0,
+ "autonomy": {
+  "step_site_v5": {
+   "file": "payload/survive/step_site_v5.py",
+   "scenarios": [
+    "kessler_debris",
+    "orbital_conjunction",
+    "high_heat",
+    "cme_storm"
+   ],
+   "evidence": [
+    "payload/survive/s2_kessler_v5.json",
+    "payload/survive/s3_conjunction_v5.json",
+    "payload/survive/s4_high_heat_v5.json",
+    "payload/survive/s5_cme_v5.json"
+   ]
+  }
+ },
+ "_note_autonomy": "program -> scenarios it survived on the paid autonomy stand, with the saved responses."
+}

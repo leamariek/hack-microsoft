@@ -8,9 +8,11 @@
 | platform.durableintel.com (console JS) | Keys belong to a project and carry scopes. Scope wording: read runs (sessions, outcomes, proofs), write runs (start, steer, stop), read usage. Keys are shown once and have a prefix. Console API is cookie-session, so it is not our client surface. | inferred from UI strings |
 | mntnview-hack.durableintel.com/resources | "Durable Swarm API": $500 per team. Model multi-step missions as durable state machines, advance state only on verified stream packets (`action_receipt`, `flight_playback`, `assay_discovery`, `event`) so restarts never duplicate orders, trigger Claude agents on a failed flight, a geoscan flush or a high-margin RFP. Token, endpoint URL and starter repo arrive in Discord at 9:30. | page text |
 | mntnview-hack.durableintel.com/cookbooks/hybrid-swarm-architecture | Two-speed design: deterministic 1 s daemon below (idempotency key from mission, step, target tick), Durable workflows and Claude above. Example states PLANNED, FUELED, AWAITING_WEATHER, LAUNCHED, IN_TRANSIT, ARRIVED, DEPLOYED. Judges inspect this boundary at 3:00 PM. | page text |
+| mntnview-hack.durableintel.com/cookbooks/azure-deployment-runbook | The key travels as `DURABLE_API_KEY` (Container App secret `durable-key`). Judges look at "Durable workflow traces". | page text |
+| platform.durableintel.com console code | Key creation sends scopes `runs:read` and `runs:write`. Console copy today: "The Nenya API doesn't accept calls from any key", so the event endpoint is a separate service. | code and UI strings |
 | github.com/rjygraham/Systems-of-Intelligence | Azure trial, Entra and service setup only. No Durable code, no endpoint, no schema. | read in full |
 
-Not public anywhere: endpoint URL, auth header, route names, request and response schemas of workflows or triggers. So the wire format below is a labelled guess behind one adapter, and `run.py probe` learns the real one in seconds once the URL and token exist.
+Not public anywhere: endpoint URL, auth header, route names, request and response schemas of workflows or triggers. So the route, auth header and body are labelled guesses in `durable_client.WIRE`, each overridable by env (`DURABLE_EVENTS_PATH`, `DURABLE_AUTH_HEADER`). `run.py probe` (GETs only, stops on 429) reads an OpenAPI document if one exists and lists run, workflow, event and trace routes; `run.py probe --post` sends one marked test row and reports the exact refusal. Output also lands in `probe.json`, key scrubbed.
 
 ## Smallest useful integration
 

@@ -1,0 +1,18 @@
+{
+ "blueprint": "bp-38341",
+ "vehicle": "meo_lifter_m3",
+ "program": "martin/design/ascent_m3c.py",
+ "program_sha256": "6200c9d6de0f5a6a9c47a417e3cd6f45fef741e37de43f7cee9b3b7aa5ef839f",
+ "twin": "martin/design/physics_ext.py",
+ "payload_t": 7.8,
+ "azimuth_deg": 47.72,
+ "wind_shear_ms": [
+  6.0,
+  18.0
+ ],
+ "seeds": 50,
+ "passed": 50,
+ "min_leftover_t": 52.76,
+ "worst_transfer_dv_ms": 5836,
+ "transfer_need_ms": 5433
+}

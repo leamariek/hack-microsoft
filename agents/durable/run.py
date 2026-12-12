@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Operator CLI for the durable workflows. Reads ground/match.db read-only; sends no game action.
 
-  python3 run.py probe                       learn the Durable API shape (needs DURABLE_API_URL/TOKEN)
+  python3 run.py probe [--post]              learn the Durable API shape (GETs only; --post sends one test row)
   python3 run.py capacity                    how many launch cycles cash and the pad allow (from match.db)
   python3 run.py start-cycle ID [--no-lifter]   create a launch-cycle instance
   python3 run.py watch ASSEMBLY              create a satellite-watch instance
@@ -107,7 +107,9 @@ def main(argv):
     if c == "replay":
         return replay()
     if c == "probe":
-        print(json.dumps(DurableClient().probe(), indent=1)); return 0
+        r = DurableClient().probe(post="--post" in a)
+        (Path(__file__).resolve().parent / "probe.json").write_text(json.dumps(r, indent=1))  # key is scrubbed
+        print(json.dumps(r, indent=1)); return 0 if "error" not in r else 2
     j, s, e = build()
     if c == "capacity":
         print(json.dumps(capacity(s), indent=1))

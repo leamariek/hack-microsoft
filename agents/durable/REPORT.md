@@ -3,7 +3,7 @@
 ## Lead: do this next
 
 1. Ask Lea to fetch from Discord (founder-only, Discord login): the Durable endpoint URL, the Durable token, the starter repo link or any Durable docs with it, the token's scopes, and the exact model id for "Claude Fable 5.2" plus our Anthropic API key (or whether Claude calls route through the Durable endpoint).
-2. Put them in `.env` (gitignored) as `DURABLE_API_URL`, `DURABLE_API_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`. Never paste them into chat or git.
+2. Put them in `.env` (gitignored) as `DURABLE_API_URL`, `DURABLE_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`. Never paste them into chat or git.
 3. Run `python3 agents/durable/run.py probe`. Send me or the next job its output: it shows the real routes. Then set `DURABLE_EVENTS_PATH` (and `DURABLE_AUTH_HEADER` if not `Authorization`) to match.
 4. Start the workflows: `run.py watch asm-37471`, `run.py watch asm-37548`, `run.py start-cycle cycle-2` (add `--no-lifter` only if a lifter exists), then `run.py loop 2` on the Azure replica. Call `run.py sent ID` right after each batch the lead or the approved daemon POSTs. Nothing here sends a game action.
 

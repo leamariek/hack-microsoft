@@ -73,5 +73,41 @@ class T(unittest.TestCase):
         self.assertEqual(self.j.flush(Fake())[1], 0)  # outbox drains later, no row lost
 
 
+    def test_wire_against_local_server(self):
+        """Route, Bearer, Idempotency-Key and body as configured; failures kept with the key scrubbed; probe reads OpenAPI."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        got = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _send(self, code, body):
+                b = json.dumps(body).encode(); self.send_response(code)
+                self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+                self.end_headers(); self.wfile.write(b)
+            def do_POST(self):
+                n = int(self.headers["Content-Length"]); got.append((self.path, dict(self.headers), json.loads(self.rfile.read(n))))
+                self._send(201 if "ok" in self.path else 400, {"echo": self.headers["Authorization"]})
+            def do_GET(self):
+                if self.path == "/openapi.json":
+                    return self._send(200, {"paths": {"/v1/runs/{id}/events": {"post": {}}, "/v1/health": {"get": {}}}})
+                self._send(404, {"seen": self.headers["Authorization"]})
+
+        srv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        c = DurableClient(url=f"http://127.0.0.1:{srv.server_port}", token="tok-secret")
+        c.events_path = "/ok/{instance}"
+        self.assertTrue(c.send_event("mission:1", {"key": "k1", "tick": 5, "type": "step", "data": {}}))
+        path, hdr, body = got[0]
+        self.assertEqual((path, hdr["Authorization"], hdr["Idempotency-Key"]), ("/ok/mission:1", "Bearer tok-secret", "k1"))
+        self.assertEqual(body["instance"], "mission:1")
+        c.events_path = "/bad/{instance}"
+        self.assertFalse(c.send_event("m", {"key": "k2", "tick": 1, "type": "x", "data": {}}))
+        r = c.probe()
+        self.assertEqual(c.last_error["status"], 400)
+        self.assertNotIn("tok-secret", json.dumps(c.last_error) + json.dumps(r))
+        self.assertEqual(r["openapi_routes"], ["POST /v1/runs/{id}/events"])
+
+
 if __name__ == "__main__":
     unittest.main()

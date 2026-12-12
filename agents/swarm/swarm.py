@@ -28,9 +28,6 @@ import guard  # noqa: E402
 import llm  # noqa: E402
 import store  # noqa: E402
 
-ORDER = [("sentinel", agents.sentinel, 40), ("post_mortem", agents.post_mortem, 5), ("treasurer", agents.treasurer, 100),
-         ("planner", agents.planner, 50), ("flight_software", agents.flight_software, 25),
-         ("flight_software_run", fs_runner.flight_software_run, 4), ("stewards", stewards_pass, 2)]
 
 
 def stewards_pass(db, mdb, client, tick):
@@ -47,6 +44,11 @@ def stewards_pass(db, mdb, client, tick):
     mirror = d.flush()
     store.kv_set(db, "durable_status", d.status())
     return {"summary": f"{len(done)} stewards decided, {mirror['pending']} journal rows waiting for Durable"} if done else None
+
+
+ORDER = [("sentinel", agents.sentinel, 40), ("post_mortem", agents.post_mortem, 5), ("treasurer", agents.treasurer, 100),
+         ("planner", agents.planner, 50), ("flight_software", agents.flight_software, 25),
+         ("flight_software_run", fs_runner.flight_software_run, 4), ("stewards", stewards_pass, 2)]
 
 
 def log(event, **kw):

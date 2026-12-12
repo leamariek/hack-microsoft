@@ -41,6 +41,9 @@ class CycleSim:
         self.crash_before_deliver = None   # kind of the first action of a batch: crash before the server sees it
         self.crash_after_deliver = None
         self.queued_kinds = set()    # kinds answered with a command_queued style receipt
+        self.risks = {}              # node -> collision_risk_pct (or callable of tick) for nodes other than DEST
+        self.windows = {}            # depart tick -> tof_hours: an orbital transfer executes only on one of these
+        self.crash_hook = None       # callable(request) -> True: crash before the server sees this post
         self.snap[self.tick] = copy.deepcopy(self.world)
         self._pulse()
         self.db = matchdb.connect(self.path)
@@ -75,13 +78,13 @@ class CycleSim:
             self.execute(a)
         for arr in [x for x in W["arrivals"] if x[0] <= self.tick]:
             W["arrivals"].remove(arr)
-            _, asm, kits = arr
+            _, asm, kits, to, frm = arr
             if asm in W["assets"]:
-                W["assets"][asm].update(node=DEST, in_transit=False)
+                W["assets"][asm].update(node=to, in_transit=False)
                 for k in kits:
                     if k in W["kits"]:
-                        W["kits"][k]["node"] = DEST
-                self.event("logistics", f"{asm} arrived at {DEST} from {PAD} (0.0t cargo, {len(kits)} kits)")
+                        W["kits"][k]["node"] = to
+                self.event("logistics", f"{asm} arrived at {to} from {frm} (0.0t cargo, {len(kits)} kits)")
                 self.log.append((self.tick, "arrived", asm))
         self.snap[self.tick] = copy.deepcopy(W)
         self._pulse()
@@ -139,13 +142,28 @@ class CycleSim:
             asm = W["assets"].get(a["assembly_id"])
             if not asm:
                 return self.receipt(False, f"unknown assembly '{a['assembly_id']}'")
+            if asm["node"] != PAD:  # orbital transfer: Lambert at this tick with the caller's tof_hours
+                tof = a.get("tof_hours")
+                if asm["in_transit"] or tof is None or "launch_azimuth_deg" in a:
+                    return self.receipt(False, "orbital transfer requires explicit tof_hours")
+                if abs(self.windows.get(self.tick, -1.0) - tof) > 1e-6:
+                    return self.receipt(False, f"transfer infeasible: dv for tof {tof} h at tick {self.tick} exceeds "
+                                               "onboard propellant")
+                if any(k not in W["kits"] or W["kits"][k]["node"] != asm["node"] for k in a.get("kits", [])):
+                    return self.receipt(False, "kit not at the departure node")
+                frm = asm["node"]
+                asm.update(in_transit=True, fuel=1.0)
+                W["arrivals"].append((self.tick + max(1, -(-int(tof * 100) // 864)), a["assembly_id"],
+                                      list(a.get("kits", [])), a["destination_node"], frm))
+                return self.receipt(True, f"departed {frm} for {a['destination_node']}: transfer burn 4.9 km/s, "
+                                          f"tof {tof:.2f} h", "trn-2")
             if self.scrub_exec > 0 or self.weather(self.tick) == "scrub":
                 self.scrub_exec = max(0, self.scrub_exec - 1)
                 return self.receipt(False, "launch aborted safely on pad: weather scrub")
             if asm["fuel"] < 515:
                 return self.receipt(False, "insufficient propellant for ascent")
             asm.update(in_transit=True, fuel=11.0)
-            W["arrivals"].append((self.tick + 1, a["assembly_id"], list(a.get("kits", []))))
+            W["arrivals"].append((self.tick + 1, a["assembly_id"], list(a.get("kits", [])), a["destination_node"], PAD))
             return self.receipt(True, "ORBIT ACHIEVED (flt-1): Orbit achieved at T+547.5s: 194.7 x 203.9 km", "trn-1")
         if k == "deploy_kit":
             kit = next((v for i, v in W["kits"].items() if i == a["kit_id"] or v["label"] == a["kit_id"]), None)
@@ -166,19 +184,24 @@ class CycleSim:
             if not asm or asm["in_transit"]:
                 return self.receipt(False, f"unknown assembly '{a['assembly_id']}'")
             del W["assets"][a["assembly_id"]]
-            return self.receipt(True, f"scrapped {a['assembly_id']} into metals at {asm['node']}")
+            return self.receipt(True, f"scrapped '{asm['label']}' ({a['assembly_id']}) at {asm['node']} -> +20.7t metals, "
+                                      "+13.8t structural_parts")
         return self.receipt(False, f"unsupported {k}")
 
     def transport(self, method, url, headers, body):
         if method == "GET" and url.endswith("/v1/catalog"):
             self.catalog_pulls += 1
-            risk = self.risk(self.tick) if callable(self.risk) else self.risk
-            return 200, {"tick": self.tick, "nodes": [] if risk is None else [
-                {"id": DEST, "collision_risk_pct": risk, "orbital_debris_t": 1.0}]}
+            val = lambda r: r(self.tick) if callable(r) else r  # noqa: E731
+            risks = {DEST: val(self.risk), **{n: val(r) for n, r in self.risks.items()}}
+            return 200, {"tick": self.tick, "nodes": [{"id": n, "collision_risk_pct": r, "orbital_debris_t": 1.0}
+                                                      for n, r in risks.items() if r is not None]}
         if method == "GET":
             return 200, {"company_id": "co-test", "tick": self.tick}
         req = json.loads(body)
         key, first = req["idempotency_key"], req["actions"][0]["kind"]
+        if self.crash_hook and self.crash_hook(req):
+            self.crash_hook = None
+            raise Crash("before deliver (hook)")
         if self.crash_before_deliver == first:
             self.crash_before_deliver = None
             raise Crash("before deliver")

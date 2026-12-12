@@ -1,0 +1,176 @@
+{
+ "program": "flight/heavy/ascent_k3.py",
+ "program_sha256": "4d831037472995950d4c604663a57d50b6085cd6d11f7937d10c384e77c6ed3c",
+ "vehicle": "heavy_kick_m2",
+ "blueprint_action": {
+  "kind": "design_parametric_vehicle",
+  "name": "heavy_kick_m2",
+  "frame": "frame_launcher",
+  "stages": [
+   {
+    "name": "Stage1",
+    "propellant": "hydrolox",
+    "propellant_mass_t": 650.0,
+    "engine_count": 19,
+    "thrust_per_engine_kn": 878.1,
+    "nozzle_expansion_ratio": 30.0,
+    "reusable": false,
+    "dry_mass_t": 0.0
+   },
+   {
+    "name": "Stage2",
+    "propellant": "hydrolox",
+    "propellant_mass_t": 220.0,
+    "engine_count": 4,
+    "thrust_per_engine_kn": 722.8,
+    "nozzle_expansion_ratio": 78.0,
+    "reusable": false,
+    "dry_mass_t": 0.0
+   },
+   {
+    "name": "Stage3",
+    "propellant": "hydrolox",
+    "propellant_mass_t": 80.0,
+    "engine_count": 1,
+    "thrust_per_engine_kn": 472.7,
+    "nozzle_expansion_ratio": 120.0,
+    "reusable": false,
+    "dry_mass_t": 0.0
+   }
+  ],
+  "fairing": {
+   "diameter_m": 6.0,
+   "length_m": 16.0,
+   "max_q_pa": 54000.0
+  },
+  "cargo_capacity_t": 16.1
+ },
+ "payload_t": 15.6,
+ "azimuth_deg": 47.72,
+ "twin": "flight/heavy/twin_n.py",
+ "shears_ms": [
+  0.0,
+  6.04,
+  17.8,
+  32.0,
+  52.0
+ ],
+ "seeds": 50,
+ "passed": 50,
+ "runs": 255,
+ "runs_passed": 255,
+ "nominal_included": true,
+ "min_leftover_t": 62.348,
+ "worst_case": {
+  "seed": 15,
+  "shear": 0.0,
+  "ok": true,
+  "outcome": "success",
+  "leftover_t": 62.348,
+  "mass_orbit_t": 89.469,
+  "peri_km": 186.7,
+  "apo_km": 193.2,
+  "e": 0.0005,
+  "peak_q": 27649,
+  "peak_g": 4.02
+ },
+ "max_peak_q": 32145,
+ "max_peak_g": 4.11,
+ "min_peri_km": 185.0,
+ "max_e": 0.0005,
+ "failures": [],
+ "transfer": {
+  "origin": "leo_return",
+  "destination": "meo_ring",
+  "stage3_isp_vac_s": 473.2,
+  "worst_orbit_mass_t": 89.469,
+  "worst_leftover_t": 62.348,
+  "dv_capacity_ms": 5539,
+  "finite_burn_margin": 0.03,
+  "solver": "astro/highorbit/tickscan.py (astro/solver Lambert, model until a receipt confirms)",
+  "scanned_ticks": [
+   3230,
+   3529
+  ],
+  "windows": [
+   {
+    "depart_tick": 3245,
+    "dv_kms": 5.294,
+    "tof_hours": 4.24,
+    "prop_needed_t_with_3pct": 61.84,
+    "margin_t": 0.51
+   },
+   {
+    "depart_tick": 3261,
+    "dv_kms": 5.16,
+    "tof_hours": 3.58,
+    "prop_needed_t_with_3pct": 61.01,
+    "margin_t": 1.34
+   },
+   {
+    "depart_tick": 3277,
+    "dv_kms": 5.097,
+    "tof_hours": 2.93,
+    "prop_needed_t_with_3pct": 60.61,
+    "margin_t": 1.74
+   },
+   {
+    "depart_tick": 3293,
+    "dv_kms": 5.282,
+    "tof_hours": 2.3,
+    "prop_needed_t_with_3pct": 61.77,
+    "margin_t": 0.58
+   },
+   {
+    "depart_tick": 3396,
+    "dv_kms": 5.284,
+    "tof_hours": 4.02,
+    "prop_needed_t_with_3pct": 61.78,
+    "margin_t": 0.57
+   },
+   {
+    "depart_tick": 3412,
+    "dv_kms": 5.07,
+    "tof_hours": 3.37,
+    "prop_needed_t_with_3pct": 60.43,
+    "margin_t": 1.92
+   },
+   {
+    "depart_tick": 3428,
+    "dv_kms": 5.117,
+    "tof_hours": 2.72,
+    "prop_needed_t_with_3pct": 60.73,
+    "margin_t": 1.61
+   },
+   {
+    "depart_tick": 3459,
+    "dv_kms": 5.309,
+    "tof_hours": 4.16,
+    "prop_needed_t_with_3pct": 61.93,
+    "margin_t": 0.41
+   },
+   {
+    "depart_tick": 3475,
+    "dv_kms": 5.223,
+    "tof_hours": 3.52,
+    "prop_needed_t_with_3pct": 61.4,
+    "margin_t": 0.94
+   },
+   {
+    "depart_tick": 3491,
+    "dv_kms": 5.168,
+    "tof_hours": 2.85,
+    "prop_needed_t_with_3pct": 61.06,
+    "margin_t": 1.29
+   },
+   {
+    "depart_tick": 3507,
+    "dv_kms": 5.375,
+    "tof_hours": 2.24,
+    "prop_needed_t_with_3pct": 62.33,
+    "margin_t": 0.01
+   }
+  ],
+  "note": "tof_hours is fixed per departure tick: re-run python3 -I astro/highorbit/plan.py --to meo_ring --depart D for the exact tof before sending; the Earth launch executes at D-2."
+ }
+}

@@ -1,3 +1,4 @@
 journal.db*
 failures/
 __pycache__/
+probe.json

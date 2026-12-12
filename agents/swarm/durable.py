@@ -140,10 +140,16 @@ class Durable:
     # ---- mirror ----
     def flush(self) -> dict:
         sent, pending = self.j.flush(self.client)
-        return {"durable_enabled": self.client.enabled, "mirrored_now": sent, "pending": pending}
+        return {"durable_enabled": self.client.enabled, "mirrored_now": sent, "pending": pending,
+                "last_error": getattr(self.client, "last_error", None)}
 
     def status(self) -> dict:
         total = self.j.db.execute("SELECT COUNT(*) FROM history").fetchone()[0]
         pending = self.j.db.execute("SELECT COUNT(*) FROM history WHERE mirrored=0").fetchone()[0]
-        return {"durable_api": "connected" if self.client.enabled else "not configured (DURABLE_API_URL and DURABLE_API_TOKEN)",
-                "journal_rows": total, "rows_not_yet_mirrored": pending, "missions": self.missions(), "assets": self.assets()}
+        err = getattr(self.client, "last_error", None)
+        if not self.client.enabled:
+            api = "not configured (DURABLE_API_URL and DURABLE_API_KEY in .env)"
+        else:
+            api = "configured, last send failed" if err else "configured"  # wire proven only by run.py probe --post
+        return {"durable_api": api, "durable_last_error": err, "journal_rows": total, "rows_not_yet_mirrored": pending,
+                "missions": self.missions(), "assets": self.assets()}

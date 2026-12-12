@@ -1,0 +1,24 @@
+{
+ "_status": "UNREVIEWED study numbers from astro/highorbit/vehicle_specs.json (K2_geo). Not qualified: the guard refuses it until stand.py writes it to qualified.json. Check every number before an approval.",
+ "rocket_blueprint": "heavy_kick_g2",
+ "pad": "earth_spaceport_america",
+ "azimuth_deg": 47.72,
+ "ascent_program": "ascent_k3",
+ "stage_autonomy_program": null,
+ "cargo_capacity_t": 16.1,
+ "max_kits_per_rocket": 2,
+ "per_rocket_t": {"lox": 737.0, "lh2": 123.0},
+ "refuel_t": {"lox_tonnes": 736.0, "lh2_tonnes": 122.5, "lch4_tonnes": 0.0},
+ "fuel_full_t": 858.5,
+ "est_cost": {"rocket": 324533.0, "fuel": 204409.0},
+ "destinations": {
+  "geo_ring": {"staging_node": "leo_return", "transfer_max_dv_kms": 5.0, "staging_wait_ticks": 2, "max_staging_wait_ticks": 60},
+  "meo_ring": {"staging_node": "leo_return", "transfer_max_dv_kms": 5.0, "staging_wait_ticks": 2, "max_staging_wait_ticks": 60}
+ },
+ "payloads": {
+  "beam": {"match": ["beam", "transmitter", "energy"], "sat_blueprint": "beam_sat_1t", "kit_t": 7.8, "kit_usd": 103230.0,
+           "autonomy_program": "step_site_v5"},
+  "compute": {"match": ["compute"], "sat_blueprint": "compute_sat_mk1", "kit_t": 11.9, "kit_usd": 172050.0,
+              "autonomy_program": "step_site_v5"}
+ }
+}

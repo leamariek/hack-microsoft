@@ -1,0 +1,52 @@
+{
+ "_status": "Martin's M3 (meo_lifter_m3). Ascent qualified on the paid stand 2026-12-12 (agents/swarm/evidence/stand-bp-38341-*.json: orbit 179.5 x 230.1 km, 53.3 t left in stage 3). The transfer, the build price and the fuel price are unproven until the first flight.",
+ "rocket_blueprint": "bp-38341",
+ "pad": "earth_spaceport_america",
+ "azimuth_deg": 47.72,
+ "ascent_program": "ascent_m3c",
+ "stage_autonomy_program": null,
+ "cargo_capacity_t": 10.1,
+ "max_kits_per_rocket": 1,
+ "per_rocket_t": {
+  "lox": 860.0,
+  "lch4": 144.0,
+  "lh2": 59.5
+ },
+ "refuel_t": {
+  "lox_tonnes": 858.37,
+  "lch4_tonnes": 143.0,
+  "lh2_tonnes": 58.63
+ },
+ "fuel_full_t": 1060.0,
+ "est_cost": {
+  "rocket": 382392.0,
+  "fuel": 223000.0
+ },
+ "destinations": {
+  "meo_ring": {
+   "staging_node": "leo_return",
+   "transfer_max_dv_kms": 5.45,
+   "staging_wait_ticks": 2,
+   "max_staging_wait_ticks": 60
+  },
+  "geo_ring": {
+   "staging_node": "leo_return",
+   "transfer_max_dv_kms": 5.3,
+   "staging_wait_ticks": 2,
+   "max_staging_wait_ticks": 60
+  }
+ },
+ "payloads": {
+  "beam": {
+   "match": [
+    "beam",
+    "transmitter",
+    "energy"
+   ],
+   "sat_blueprint": "beam_sat_1t",
+   "kit_t": 7.8,
+   "kit_usd": 103230.0,
+   "autonomy_program": "compute_sat_autonomy_v5"
+  }
+ }
+}

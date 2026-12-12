@@ -1,0 +1,17 @@
+{
+ "tick": 3150,
+ "order": {
+  "decision": "fly",
+  "destination": "geo_ring",
+  "vehicle": "heavy_kick_g2",
+  "option": "K2 heavy kick to GEO (unreviewed study numbers)",
+  "payload": "beamed-energy transmitter",
+  "count": 2,
+  "est_cost_usd": 1150000,
+  "est_rev_per_tick": 1672,
+  "payback_ticks": 690,
+  "needs_qualification": [],
+  "reason": "EXAMPLE ONLY: shape of an accepted planner order, for the dry run"
+ },
+ "guard": "all policy checks passed"
+}
