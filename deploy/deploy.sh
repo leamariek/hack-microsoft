@@ -123,7 +123,7 @@ spec = {
     "managedEnvironmentId": os.environ["ENV_ID"],
     "configuration": {
       "activeRevisionsMode": "Single",
-      "ingress": {"external": True, "targetPort": 1212, "transport": "auto"},
+      "ingress": {"external": True, "targetPort": 8080, "transport": "auto"},
       "registries": [{"server": acr, "username": os.environ["ACR"], "passwordSecretRef": "acr-password"}],
       "secrets": [{"name": "acr-password", "value": os.environ["ACR_PASSWORD"]}]
                  + [{"name": sname(k), "value": vals[k]} for k in keys],

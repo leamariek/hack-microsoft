@@ -28,6 +28,7 @@ DATA = Path(os.environ.get("DATA_DIR", "/data"))
 SNAPSHOT_SECONDS = int(os.environ.get("SNAPSHOT_SECONDS", "30"))
 LEASE_STALE = int(os.environ.get("LEASE_STALE_SECONDS", "90"))
 PORT = os.environ.get("STATUS_PORT", "1212")
+COCKPIT_PORT = os.environ.get("COCKPIT_PORT", "8080")  # public ingress: console at /, /status passed through
 ME = f"{socket.gethostname()}:{os.getpid()}:{int(time.time())}"
 
 SQLITE = ["ground/match.db", "agents/swarm/swarm.db", "agents/swarm/journal.db"]
@@ -165,9 +166,12 @@ def main() -> int:
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     signal.signal(signal.SIGINT, lambda *_: stopping.set())
     py = sys.executable
-    status = Child("status", [py, "ground/status.py", "--host", "0.0.0.0", "--port", PORT])
+    status = Child("status", [py, "ground/status.py", "--host", "127.0.0.1", "--port", PORT])
+    cockpit = Child("cockpit", ["env", f"PORT={COCKPIT_PORT}", "HOST=0.0.0.0", f"STATUS_URL=http://127.0.0.1:{PORT}/status",
+                                f"COCKPIT_HISTORY={DATA}/cockpit-history.json", "node", "cockpit/server.js"])
     workers = [Child("ingestor", [py, "ground/ingestor.py"]), Child("swarm", [py, "agents/swarm/swarm.py", "run"])]
     status.ensure()
+    cockpit.ensure()
     lease = DATA / "lease.json"
     leader = False
     while not stopping.is_set() and not leader:
@@ -179,12 +183,13 @@ def main() -> int:
         else:
             log("waiting", reason="lease held by another instance", lease=lease_read(lease))
         status.ensure()
+        cockpit.ensure()
         stopping.wait(10)
     if leader:
         log("leader", me=ME, restored=restore())
         last_snap = time.time()
         while not stopping.is_set():
-            for c in [status, *workers]:
+            for c in [status, cockpit, *workers]:
                 c.ensure()
             if not lease_try(lease, ME):
                 log("lease_lost", lease=lease_read(lease))  # another holder took over: stop reading the stream
@@ -205,6 +210,7 @@ def main() -> int:
             finally:
                 lease_release(lease, ME)
     status.stop(3)
+    cockpit.stop(3)
     log("exit")
     return 0
 

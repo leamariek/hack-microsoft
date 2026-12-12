@@ -8,10 +8,11 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT || 1213);
+const HOST = process.env.HOST || '127.0.0.1';
 const SOURCE = process.env.STATUS_URL || 'http://127.0.0.1:1212/status';
 const POLL_MS = 1500;
 const PUBLIC = path.join(__dirname, 'public');
-const HISTORY_FILE = path.join(__dirname, 'data', 'history.json');
+const HISTORY_FILE = process.env.COCKPIT_HISTORY || path.join(__dirname, 'data', 'history.json');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
 
 // cash: {tick: {c, src}}, rank: {tick: {r, n, nev}}, rulings: {decisionId: verdicts}
@@ -104,6 +105,12 @@ http.createServer((req, res) => {
     req.on('close', () => clients.delete(res));
     return;
   }
+  if (url === '/status' || url === '/health') {
+    // Pass-through to the read-only status endpoint, so one public port serves the console and /status.
+    http.get(new URL(url, SOURCE), (up) => { res.writeHead(up.statusCode, { 'Content-Type': up.headers['content-type'] || 'application/json' }); up.pipe(res); })
+      .on('error', () => res.writeHead(502).end('status endpoint unreachable'));
+    return;
+  }
   if (url === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(payload()); return; }
   const file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403).end(); return; }
@@ -111,4 +118,4 @@ http.createServer((req, res) => {
     if (err) { res.writeHead(404).end('not found'); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`mission control on http://localhost:${PORT}  (reading ${SOURCE})`));
+}).listen(PORT, HOST, () => console.log(`cockpit on http://${HOST}:${PORT}  (reading ${SOURCE})`));

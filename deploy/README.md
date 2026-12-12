@@ -1,6 +1,6 @@
 # Star Fleet on Azure Container Apps
 
-One Container App `starfleet`, exactly one replica, runs `deploy/supervisor.py`: status on port 1212 (public HTTPS), ingestor, swarm.
+One Container App `starfleet`, exactly one replica, runs `deploy/supervisor.py`: the cockpit on port 8080 (public HTTPS: console at `/`, `/status` and `/health` passed through), status on 1212 inside the container, ingestor, swarm.
 
 - Data: live SQLite stays on container disk. Every 30 s and on shutdown the supervisor snapshots `match.db`, `swarm.db`, `journal.db` and the swarm's state files (`orders/`, `runs/`, `evidence/`, `qualified.json`, `status.json`, `ground/state/`) to the Azure Files share `fleet-data`, and restores them on start. A restart loses at most 30 s of rows; the ingestor refills them from its cursor.
 - One reader: a lease on the share. A new revision serves `/status` at once but starts ingestor and swarm only after the old one wrote its final snapshot and released the lease (or 90 s after a crash). Without `SEEDED` on the share it never starts the ingestor.
