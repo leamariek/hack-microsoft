@@ -39,7 +39,7 @@ class DurableClient:
     def __init__(self, url: str | None = None, token: str | None = None, timeout: float = 8.0):
         load_env()
         self.url = (url or os.environ.get("DURABLE_API_URL") or "").rstrip("/")
-        self._token = token or os.environ.get("DURABLE_API_TOKEN") or ""
+        self._token = token or os.environ.get("DURABLE_API_KEY") or os.environ.get("DURABLE_API_TOKEN") or ""
         self.timeout = timeout
         self.events_path = os.environ.get("DURABLE_EVENTS_PATH", "/v1/workflows/{instance}/events")
         self.auth_header = os.environ.get("DURABLE_AUTH_HEADER", "Authorization")
@@ -74,7 +74,7 @@ class DurableClient:
     def probe(self) -> list[dict]:
         """Learn the real API shape in seconds: GET common discovery paths, report status and a body head."""
         if not self.enabled:
-            return [{"error": "DURABLE_API_URL and DURABLE_API_TOKEN not set; nothing probed"}]
+            return [{"error": "DURABLE_API_URL and DURABLE_API_KEY not set; nothing probed"}]
         out = []
         for p in ("/", "/openapi.json", "/v1/openapi.json", "/docs", "/v1/health", "/health", "/v1/workflows", "/v1/me"):
             try:

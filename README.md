@@ -27,7 +27,6 @@ Reading map for every person and agent working here. Live numbers: `python3 fina
 | `ingestor` | `ground/ingestor.py` | The only stream reader. Stores every packet in `ground/match.db`, keyed by `(stream_epoch, seq)` |
 | `swarm` | `agents/swarm/swarm.py run` | The direction agents decide on triggers from our database. Stop: `touch agents/swarm/STOP` |
 | `status` | `ground/status.py --port 1212` | Read-only status with the swarm's decision log |
-| `keeper` | `ops/keeper.py` | Repairs any satellite below 0.90 health. Stop: `touch ops/STOP` |
 
 ## Agent team (`agents/swarm/`)
 
@@ -86,7 +85,7 @@ Agents propose, the guard enforces, the executor sends. No agent sends a game ac
 | `astro/solver/` | Kepler propagator, Lambert and porkchop solver (`tof_hours`) |
 | `payload/` | Satellite blueprints and `step_site` programs |
 | `martin/` | Martin's ground segment, debris monitor, `powersat_v2.py` |
-| `finance/`, `intel/`, `ops/` | Ledger, public-endpoint polling, operator tools |
+| `finance/`, `ops/` | Ledger, `keeper.py` (repairs satellites below 0.90 health), `send.py` |
 
 ## Docs (`spacerace-docs/`, local copies of the server's ICDs)
 
