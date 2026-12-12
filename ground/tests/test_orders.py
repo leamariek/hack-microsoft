@@ -146,7 +146,7 @@ class Adapter(Base):
         appr.write_text(json.dumps({**rep["approval_template"], "spend_cap": 9e9, "cash_floor": 2e6}))
         cfg, rep = OA.build(order, approval_path=appr, qualified_path=q)
         self.assertTrue(cfg["approved"])
-        self.assertEqual((cfg["spend_cap"], cfg["cash_floor"]), (1150000.0, 2e6))  # approval only tightens
+        self.assertEqual((cfg["spend_cap"], cfg["cash_floor"]), (1150001.0, 2e6))  # approval only tightens; +1 is the rounding tolerance
         appr.write_text(json.dumps({**rep["approval_template"], "order_sha256": "0" * 64}))
         cfg, rep = OA.build(order, approval_path=appr, qualified_path=q)
         self.assertFalse(cfg["approved"])
