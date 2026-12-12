@@ -44,16 +44,24 @@ def step(telem, mem):
     q = telem["dyn_pressure_pa"]
     adrag = q * 1.15 * ADRAGA / m * DRAGK
     if mem.get("burn", 0) == 0:
-        if a_req - adrag < ASTART:
-            return out
-        mem["burn"] = 1
-    anet = a_req * MARGIN - adrag * 0.0
-    if anet < 0.0:
-        anet = 0.0
-    fr = m * (anet * (-vr / s) + g)
+        if a_req - adrag >= ASTART:
+            mem["burn"] = 1
+    aq = KQ * (q - QCAP)
+    if aq < 0.0:
+        aq = 0.0
+    if mem.get("burn", 0) == 0 and aq <= 0.0:
+        return out
+    anet = 0.0
+    gc = 0.0
+    if mem.get("burn", 0) == 1:
+        anet = a_req * MARGIN
+        gc = g
+    if aq > anet:
+        anet = aq
+    fr = m * (anet * (-vr / s) + gc)
     ft = m * (anet * (-vh / s))
-    if alt < LOWALT:
-        ft = -m * clamp(vh / 3.0, -3.0, 3.0) * 0.0 + m * clamp(-vh / 3.0, -3.0, 3.0)
+    if alt < LOWALT and mem.get("burn", 0) == 1:
+        ft = m * clamp(-vh / 3.0, -3.0, 3.0)
         fr = m * (anet + g)
     ftot = hypot(fr, ft)
     n = 1

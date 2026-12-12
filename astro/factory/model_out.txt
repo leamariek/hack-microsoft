@@ -1,0 +1,126 @@
+# Shipyard model, tick 1382 (8698 ticks left), data live
+launch cost 291,653; MWh per tick per transmitter at leo_return 1.485; energy Qcap 121.3; other supply now 32.1 MWh
+
+## 1. Bill of materials per module (tonnes, catalog fab_* fields)
+| Module | parts | avionics | refined_rare | zero_g_semis | mass t | import USD |
+|---|---|---|---|---|---|---|
+| frame_orbital | 2.5 | 0.75 | 0.0 | 0.0 | 3.0 | 34,000 |
+| frame_shipyard | 12.0 | 1.8 | 0.0 | 0.5 | 14.0 | 95,000 |
+| shipyard_core | 3.6 | 0.9 | 0.0 | 0.0 | 4.2 | 52,000 |
+| fabricator | 2.6 | 0.7 | 0.0 | 0.0 | 3.5 | 36,000 |
+| processor | 2.4 | 0.4 | 0.0 | 0.0 | 3.2 | 27,000 |
+| solar_power_transmitter | 2.8 | 0.65 | 0.4 | 0.45 | 3.8 | 68,000 |
+| radiator | 0.9 | 0.08 | 0.0 | 0.0 | 1.0 | 9,000 |
+| solar_array | 0.7 | 0.12 | 0.0 | 0.0 | 0.85 | 15,000 |
+| compute_cluster | 1.4 | 0.85 | 0.3 | 0.75 | 2.4 | 72,000 |
+| ion_thruster | 1.5 | 1.15 | 1.4 | 0.6 | 1.9 | 58,000 |
+| ntp_thruster | 2.1 | 0.85 | 0.0 | 0.5 | 2.8 | 46,000 |
+| nuclear_core | 3.2 | 0.95 | 0.0 | 0.0 | 4.5 | 76,000 |
+
+Check against the server refusal at tick 1055: beam_sat_mk1 (frame_orbital + 2 T + 1 radiator) BOM: {'parts': 9.0, 'avionics': 2.13, 'rare': 0.8, 'semis': 0.9, 'pgms': 0.0, 'thorium': 0.0} (server: 0.80 t refined_rare, 0.90 t zero_g_semiconductors)
+
+## 2. Smallest shipyard (deployed `shipyard_core` on a frame, built on Earth for cash, flown as a kit)
+| Yard | mass t | cargo margin t | cash USD | draw kW | heat kW | reject kW | avg solar kW (x0.66) | T sunlit K |
+|---|---|---|---|---|---|---|---|---|
+| yard_mk1 (core + 2 solar + 1 radiator) | 9.9 | 3.6 | 116,250 | 29.5 | 33.0 | 196.0 | 158 | 278.9 |
+| yard_mk1b (core + 1 solar + 1 radiator) | 9.05 | 4.45 | 102,300 | 29.5 | 29.0 | 196.0 | 79 | 277.9 |
+| yard_mk2 (core + fabricator + 2 solar + 1 radiator) | 13.4 | 0.1 | 149,730 | 77.5 | 71.0 | 196.0 | 158 | 287.7 |
+
+yard_mk1: 9.90 t, 116,250 USD, leaves 3.60 t of the 13.5 t launch for BOM cargo. Recipe draw at 1.35x on the 24 kW core stays well inside the 158 kW average.
+
+## 3. Satellite designs buildable only at a yard (LEO, frame_orbital, 8 slots, max payload 32 t)
+| Design | nT | mass t | parts | avionics | rare | semis | BOM total t | cash value USD | T sunlit K | MWh/tick LEO | MWh/tick GEO |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2T+1R (beam_sat_mk1) | 2 | 11.6 | 9.0 | 2.13 | 0.8 | 0.9 | 12.83 | 166,470 | 303.5 | 2.97 | 7.11 |
+| 4T+2R | 4 | 20.2 | 15.5 | 3.51 | 1.6 | 1.8 | 22.41 | 301,320 | 303.8 | 5.94 | 14.22 |
+| 6T+2R | 6 | 27.8 | 21.1 | 4.81 | 2.4 | 2.7 | 31.01 | 427,800 | 316.5 | 8.91 | 21.34 |
+
+## 4. Cash per satellite and per transmitter (8 satellites in a row; BOM purchased at the pad and flown as cargo)
+Baseline: Earth route, 1 transmitter per Starter Lifter (7.8 t kit, 103,230 USD per receipt tick 1068) plus one launch.
+Earth route: 394,883 USD per transmitter, one launch per transmitter.
+
+| Route | Design | scrap parts t per launch | semis | cash per sat | per transmitter | launches per 8 sats | vs Earth route |
+|---|---|---|---|---|---|---|---|
+| Bluehats berth | 2T+1R (beam_sat_mk1) | 0 | bought | 654,775 | 327,387 | 8 | 0.83x |
+| own yard, parts bought | 2T+1R (beam_sat_mk1) | 0 | made | 532,539 | 266,270 | 9 | 0.67x |
+| own yard, scrap 5 t | 2T+1R (beam_sat_mk1) | 5 | made | 405,418 | 202,709 | 6 | 0.51x |
+| own yard, scrap 10 t | 2T+1R (beam_sat_mk1) | 10 | made | 327,145 | 163,572 | 4 | 0.41x |
+| own yard, semis bought, scrap 5 t | 2T+1R (beam_sat_mk1) | 5 | bought | 500,310 | 250,155 | 6 | 0.63x |
+| Bluehats berth | 4T+2R | 0 | bought | 1,203,123 | 300,781 | 14 | 0.76x |
+| own yard, parts bought | 4T+2R | 0 | made | 937,171 | 234,293 | 15 | 0.59x |
+| own yard, scrap 5 t | 4T+2R | 5 | made | 751,995 | 187,999 | 11 | 0.48x |
+| own yard, scrap 10 t | 4T+2R | 10 | made | 627,871 | 156,968 | 8 | 0.40x |
+| own yard, semis bought, scrap 5 t | 4T+2R | 5 | bought | 910,018 | 227,505 | 10 | 0.58x |
+| Bluehats berth | 6T+2R | 0 | bought | 1,719,001 | 286,500 | 19 | 0.73x |
+| own yard, parts bought | 6T+2R | 0 | made | 1,349,808 | 224,968 | 21 | 0.57x |
+| own yard, scrap 5 t | 6T+2R | 5 | made | 1,067,970 | 177,995 | 15 | 0.45x |
+| own yard, scrap 10 t | 6T+2R | 10 | made | 899,411 | 149,902 | 11 | 0.38x |
+| own yard, semis bought, scrap 5 t | 6T+2R | 5 | bought | 1,324,286 | 220,714 | 14 | 0.56x |
+
+## 5. Revenue per transmitter at leo_return (price falls as world supply grows: P = 480 / (1 + 0.65 Q / Qcap))
+| Other companies MWh/tick | our T | MWh/tick ours | price | revenue per tick | per transmitter | marginal per transmitter |
+|---|---|---|---|---|---|---|
+| 32 | 4 | 5.9 | 399 | 2,368 | 592 | 573 |
+| 32 | 16 | 23.8 | 369 | 8,777 | 549 | 492 |
+| 32 | 32 | 47.5 | 336 | 15,988 | 500 | 408 |
+| 40 | 4 | 5.9 | 385 | 2,288 | 572 | 554 |
+| 40 | 16 | 23.8 | 358 | 8,500 | 531 | 478 |
+| 40 | 32 | 47.5 | 327 | 15,527 | 485 | 399 |
+| 80 | 4 | 5.9 | 329 | 1,952 | 488 | 475 |
+| 80 | 16 | 23.8 | 308 | 7,329 | 458 | 418 |
+| 80 | 32 | 47.5 | 285 | 13,550 | 423 | 358 |
+
+## 6. Programme break-even, fixed fleet of 16 transmitters, other supply 40 MWh/tick, build 10 ticks, one launch per 12 ticks
+| Start tick | Earth route: cost / payback tick / net at 10,080 | Yard route (4T sats): cost / payback tick / net at 10,080 |
+|---|---|---|
+| 1300 | 6.32M / 2137 / +67.58M | 3.50M / 1788 / +70.49M |
+| 2000 | 6.32M / 2832 / +62.07M | 3.50M / 2485 / +64.99M |
+| 3000 | 6.32M / 3826 / +54.03M | 3.50M / 3482 / +56.96M |
+| 5000 | 6.32M / 5814 / +37.45M | 3.50M / 5475 / +40.40M |
+| 7000 | 6.32M / 7804 / +20.27M | 3.50M / 7470 / +23.23M |
+| 8000 | 6.32M / 8800 / +11.47M | 3.50M / 8467 / +14.45M |
+| 8500 | 6.32M / 9297 / +7.03M | 3.50M / 8966 / +10.01M |
+| 9000 | 6.32M / 9795 / +2.56M | 3.50M / 9465 / +5.54M |
+
+## 7. Latest start tick (cash back by tick 10,080; margin 2x means payback duration doubled)
+| Revenue case | derate | Earth route latest | Yard route latest | Yard route latest, 2x margin |
+|---|---|---|---|---|
+| base formula | 1.00 | 9,285 | 9,616 | 9,150 |
+| beam efficiency 0.82 | 0.82 | 9,143 | 9,537 | 8,992 |
+| 0.82 and dish gate 0.656 | 0.54 | 8,726 | 9,308 | 8,531 |
+
+Sensitivity of the yard route latest start (base revenue) to build time: 5 ticks: 9,621, 10 ticks: 9,616, 30 ticks: 9,596, 60 ticks: 9,566
+
+## 8. Crossover: total spend at which the yard route out-produces the Earth route
+scrap 0 t per launch: own-yard 234,293 per transmitter, yard fixed 407,903; yard route cheaper per transmitter from a total spend of 1,003,012 USD (2.5 Earth-route transmitters)
+scrap 5 t per launch: own-yard 187,999 per transmitter, yard fixed 407,903; yard route cheaper per transmitter from a total spend of 778,570 USD (2.0 Earth-route transmitters)
+scrap 10 t per launch: own-yard 156,968 per transmitter, yard fixed 407,903; yard route cheaper per transmitter from a total spend of 677,023 USD (1.7 Earth-route transmitters)
+
+## 9. Launch cadence: fuel price impact (chemical k = 0.00026 per tonne, reversion 0.55 percent per tick; checked against receipts 936 and 1055)
+| Launch every N ticks (same spaceport) | steady fuel price multiplier before buying | fuel cost per launch | launch cost total |
+|---|---|---|---|
+| 5 | 47.42 | 3,031,162 | 3,216,315 |
+| 10 | 6.71 | 474,558 | 659,711 |
+| 20 | 2.52 | 205,096 | 390,249 |
+| 40 | 1.55 | 140,499 | 325,652 |
+| 80 | 1.21 | 117,910 | 303,063 |
+| 160 | 1.08 | 108,604 | 293,757 |
+| 400 | 1.01 | 104,066 | 289,219 |
+
+## 10. Zero-g semiconductor export (needs physical return to Earth; feedstock shipped from Earth)
+Feedstock per tonne of zero_g_semiconductors: 0.636 t refined_rare + 1.636 t silicon = 42,843 USD, 2.27 t to launch (49,100 USD) -> 91,942 USD per tonne
+Sell 6 t: net price 104,594 per tonne (0.82 return discount assumed, Qcap 84) -> margin 12,651 per tonne before the return capsule and its launch
+Sell 20 t: net price 88,133 per tonne (0.82 return discount assumed, Qcap 84) -> margin -3,809 per tonne before the return capsule and its launch
+Sell 40 t: net price 70,047 per tonne (0.82 return discount assumed, Qcap 84) -> margin -21,895 per tonne before the return capsule and its launch
+
+## 11. Break-even by fleet size at start tick 1,400 (other supply 40 MWh/tick, build 10 ticks, 4T sats, scrap 5 t per launch)
+| Transmitters | Earth route cost | Earth payback tick (ticks after start) | Yard route cost | Yard payback tick (ticks after start) | Yard net at 10,080 | Earth net at 10,080 |
+|---|---|---|---|---|---|---|
+| 4 | 1.58M | 2,116 (716) | 1.31M | 2,026 (626) | +18.4M | +18.2M |
+| 8 | 3.16M | 2,157 (757) | 1.94M | 1,895 (495) | +36.5M | +35.4M |
+| 16 | 6.32M | 2,237 (837) | 3.50M | 1,888 (488) | +69.7M | +66.8M |
+| 32 | 12.64M | 2,392 (992) | 6.42M | 1,918 (518) | +127.0M | +119.9M |
+
+## 12. Upside (unproven): self-propelled GEO satellite, 4T+2R plus 2 ion thrusters and xenon
+dry 24.0 t, xenon 3.86 t for 4.82 km/s at 2,800 s, extra BOM+xenon+launch 667,780 USD; revenue LEO 2,288 vs GEO 5,291 per tick (+3,003); payback of the upgrade 222 ticks
+Assumes the module thrust of 0.5 kN per ion thruster (catalog) and that beaming from GEO couples at 1.00 x 0.98 as in physics.md; both unproven. The highorbit job owns the transfer.

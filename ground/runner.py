@@ -84,7 +84,7 @@ class Runner:
             self.st = st
         else:
             self.st = {"mission": m["name"], "run": run, "step_index": 0, "attempt": 0, "phase": "pending",
-                       "cursor": None, "sent_tick": None, "key": None, "status": "running", "reason": None,
+                       "cursor": None, "sent_tick": None, "epoch": None, "key": None, "status": "running", "reason": None,
                        "receipts": [], "done_steps": []}
         if self.st["status"] == "stopped":
             self.st["status"] = "running"  # explicit restart by the operator after reading the reason
@@ -124,7 +124,7 @@ class Runner:
         return self.st
 
     def hold_for_weather(self, step):
-        while matchdb.clearance(self.db) == "scrub":
+        while matchdb.clearance(self.db) in ("scrub", None):  # review fix: no pulse means unknown weather, hold
             if self._stop_requested():
                 self._fail("stop file present while holding on weather")
             if self.st["status"] != "holding":
@@ -137,12 +137,25 @@ class Runner:
             self.save()
             log("WEATHER_CLEAR", step=step["id"])
 
+    def _epoch_guard(self, sending: bool):
+        """Review fix (rollback guard): a stream epoch change means the server rolled the world back.
+        Receipts of the new epoch may belong to replayed ticks, so nothing is counted and nothing is sent."""
+        e = matchdb.head(self.db)[0]
+        seen = self.st.get("epoch")
+        if seen is None:
+            self.st["epoch"] = e
+            self.save()
+        elif seen != e:
+            self._fail(f"stream epoch changed {seen} -> {e}: the world rolled back; state of step "
+                       f"{self.cur_id} is unknown, reconcile by hand and restart with a new --run")
+
     def run_step(self, step):
         n = len(step["actions"])
         timeout = step.get("timeout_ticks", 60)
         while True:
             if self._stop_requested():
                 self._fail("stop file present")
+            self._epoch_guard(sending=self.st["phase"] == "pending")
             if self.st["phase"] == "pending":
                 if _holds(step):
                     self.hold_for_weather(step)
@@ -165,6 +178,7 @@ class Runner:
                 self.st.update(attempt=self.st["attempt"] + 1, phase="pending")
                 self.save()
                 continue
+            self._epoch_guard(sending=False)
             self.st["done_steps"].append(step["id"])
             self.st.update(step_index=self.st["step_index"] + 1, attempt=0, phase="pending", cursor=None, key=None)
             self.save()
@@ -175,7 +189,8 @@ class Runner:
         cursor = tuple(self.st["cursor"])
         patterns = step.get("expect_summary")
         while True:
-            got = matchdb.receipts_after(self.db, cursor)
+            self._epoch_guard(sending=False)
+            got = matchdb.receipts_in_epoch(self.db, cursor[0], cursor[1])
             if len(got) >= n:
                 got = got[:n]
                 self.st["receipts"] = [{"seq": g["seq"], "tick": g["tick"], "ok": g["data"].get("ok"),
@@ -195,7 +210,7 @@ class Runner:
                         if p and not re.search(p, str(g["data"].get("summary"))):
                             self._fail(f"receipt summary {g['data'].get('summary')!r} does not match {p!r}")
                 return "ok"
-            if matchdb.latest_tick(self.db) - (self.st["sent_tick"] or 0) > timeout:
+            if matchdb.latest_tick(self.db, cursor[0]) - (self.st["sent_tick"] or 0) > timeout:
                 self._fail(f"no receipts for step {step['id']} within {timeout} ticks "
                            f"({len(got)}/{n}); NOT re-sending, check the stream")
             if self._stop_requested():

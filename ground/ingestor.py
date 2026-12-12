@@ -90,7 +90,9 @@ async def backfill(client: httpx.AsyncClient, db: sqlite3.Connection, epoch: int
         r = await client.get("/v1/company/stream", params={"after_seq": after_seq, "limit": 1000})
         r.raise_for_status()
         body = r.json()
-        srv_epoch = body.get("stream_epoch", 0)
+        # The HTTP cursor stopped sending stream_epoch (seen 12:22 PST): keep the
+        # epoch we already hold (from the cursor or the WS hello) instead of 0.
+        srv_epoch = body.get("stream_epoch", epoch if epoch is not None else 0)
         if epoch is not None and srv_epoch != epoch:
             log.warning("epoch reset %s -> %s during backfill", epoch, srv_epoch)
             after_seq = 0
@@ -129,6 +131,11 @@ async def run_once(db: sqlite3.Connection) -> None:
                     return  # reconnect with after_seq=0
                 epoch = p.get("stream_epoch", epoch or 0)
                 log.info("hello tick=%s latest_seq=%s min_avail=%s", p.get("current_tick"), p.get("latest_seq"), p.get("min_available_seq"))
+                continue
+            if p.get("kind") == "stream_lagged":
+                log.warning("stream_lagged: backfilling over HTTP")
+                async with httpx.AsyncClient(base_url=API, headers=HEADERS, timeout=15) as c3:
+                    epoch, last_seq = await backfill(c3, db, epoch, last_seq)
                 continue
             if "seq" not in p:
                 continue

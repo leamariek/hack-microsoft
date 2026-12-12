@@ -34,12 +34,19 @@ def load_approval(state_dir: Path, name: str) -> dict:
     return a if a.get("mission") == name else {}
 
 
-def run_daemon(m, client, db, state_dir: Path = STATE_DIR, sleep=time.sleep, poll_s=0.5, on_poll=None) -> str:
+def run_daemon(m, client, db, state_dir: Path = STATE_DIR, sleep=time.sleep, poll_s=0.5, on_poll=None,
+               resume: bool = False) -> str:
     dpath = state_dir / "daemon.json"
     ds = json.loads(dpath.read_text()) if dpath.exists() else {"mission": m["name"], "next_run": 1, "completed": 0}
     if ds.get("mission") != m["name"]:
         ds = {"mission": m["name"], "next_run": 1, "completed": 0}
     stop = state_dir / "STOP"
+    # Review fix: a failed run used to be retried silently by the next start. A loud stop now needs an explicit
+    # --resume from the lead (a plain STOP file is acknowledged by deleting it).
+    if ds.get("status") == "stopped" and ds.get("reason") != "stop file" and not resume:
+        log("DAEMON_REFUSED", reason=ds.get("reason"), hint="read the reason, then restart with --resume")
+        return "refused"
+    ds.pop("reason", None)
 
     def save(**kw):
         ds.update(kw, updated=time.time())
@@ -72,6 +79,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("mission")
     ap.add_argument("--status-port", type=int, default=0)
+    ap.add_argument("--resume", action="store_true", help="acknowledge a stopped run and continue")
     a = ap.parse_args(argv)
     m = mission_mod.load(a.mission)
     import env
@@ -81,7 +89,7 @@ def main(argv=None) -> int:
         import status
         srv = status.make_server(cfg["db"], "127.0.0.1", a.status_port)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-    res = run_daemon(m, Client(cfg["api"], cfg["token"]), matchdb.connect(cfg["db"]))
+    res = run_daemon(m, Client(cfg["api"], cfg["token"]), matchdb.connect(cfg["db"]), resume=a.resume)
     log("DAEMON_EXIT", result=res)
     return 0 if res == "finished" else 2
 

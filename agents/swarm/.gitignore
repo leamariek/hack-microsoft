@@ -1,0 +1,4 @@
+swarm.db*
+status.json
+STOP
+__pycache__/

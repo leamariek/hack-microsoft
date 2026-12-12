@@ -4,8 +4,8 @@ configure(spec) patches the module globals of ../ascent/twin.py so twin.simulate
 Unknown extras are marked ASSUMED and are re-calibrated against the first stand telemetry (mass_t at t=0).
 """
 import math, os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ascent"))
-import twin
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import twin_h as twin
 
 ISP_BASE = {"kerolox": 342.0, "methalox": 378.0, "hydrolox": 455.0}
 TANK = {"kerolox": 0.042, "methalox": 0.048, "hydrolox": 0.075}

@@ -60,6 +60,11 @@ def build_status(db_path: str, state_dir: Path = STATE_DIR) -> dict:
     dp = state_dir / "daemon.json"
     out["daemon"] = json.loads(dp.read_text()) if dp.exists() else None
     out["stop_file"] = (state_dir / "STOP").exists()
+    sw = Path(__file__).resolve().parent.parent / "agents" / "swarm" / "status.json"
+    try:  # the agent swarm writes its own snapshot every pass: agents, policy, guard verdicts, decision log
+        out["swarm"] = json.loads(sw.read_text()) if sw.exists() else None
+    except ValueError:
+        out["swarm"] = None
     return out
 
 

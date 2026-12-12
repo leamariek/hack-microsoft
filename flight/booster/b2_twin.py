@@ -98,7 +98,7 @@ def run(path, frac=0.1, seed=None, verbose=False, m_extra=0.0, ds=1.0, init=None
         fuel = max(0.0, fuel - dfuel)
         peakq = max(peakq, 0.5 * rho * va * va)
         peakg = max(peakg, math.hypot(F * math.cos(math.radians(pitch)) + 0, F * math.sin(math.radians(pitch)) + D) / m / G0)
-        peakh = max(peakh, h)
+        peakh = max(peakh, KSG * math.sqrt(rho / 2.0) * va ** 3)
         if verbose and int(t / 0.5) % 10 == 0:
             print(f"t={t:6.1f} h={h:8.0f} vr={vr:7.1f} vrel={vair_t:7.1f} m={m/1000:6.1f} fuel={fuel:6.2f} thr={thr:.2f} n={n} pit={pitch:7.1f} q={0.5*rho*va*va:7.0f} dr={th*RB/1000:6.1f}")
         s = ns; t += dt
@@ -108,7 +108,7 @@ def run(path, frac=0.1, seed=None, verbose=False, m_extra=0.0, ds=1.0, init=None
             vs = math.hypot(vr, vair_t)
             dr = th * RB
             ok = vs <= 3.5 and 20000 <= dr <= 680000 and peakq <= 72000 and peakg <= 14.5
-            return dict(ok=ok, v=vs, vr=vr, vh=vair_t, downrange_km=dr / 1000, fuel_left=fuel, used=fuel0 - fuel, peakq=peakq, peakg=peakg, t=t, fuel0=fuel0)
+            return dict(ok=ok, v=vs, vr=vr, vh=vair_t, downrange_km=dr / 1000, fuel_left=fuel, used=fuel0 - fuel, peakq=peakq, peakg=peakg, peakheat=peakh, t=t, fuel0=fuel0)
     return dict(ok=False, v=-1, note="timeout")
 
 if __name__ == "__main__":

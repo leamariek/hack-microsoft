@@ -1,0 +1,103 @@
+{
+ "target": "geo_ring",
+ "threshold_kms": 5.05,
+ "start": 1600,
+ "n": 900,
+ "windows": [
+  {
+   "depart_tick": 1605,
+   "dv_kms": 4.938,
+   "tof_hours": 5.75
+  },
+  {
+   "depart_tick": 1652,
+   "dv_kms": 4.91,
+   "tof_hours": 6.54
+  },
+  {
+   "depart_tick": 1699,
+   "dv_kms": 4.988,
+   "tof_hours": 7.33
+  },
+  {
+   "depart_tick": 1720,
+   "dv_kms": 4.827,
+   "tof_hours": 5.38
+  },
+  {
+   "depart_tick": 1767,
+   "dv_kms": 4.842,
+   "tof_hours": 6.17
+  },
+  {
+   "depart_tick": 1814,
+   "dv_kms": 4.985,
+   "tof_hours": 6.96
+  },
+  {
+   "depart_tick": 1835,
+   "dv_kms": 4.81,
+   "tof_hours": 5.0
+  },
+  {
+   "depart_tick": 1882,
+   "dv_kms": 4.857,
+   "tof_hours": 5.79
+  },
+  {
+   "depart_tick": 1950,
+   "dv_kms": 4.854,
+   "tof_hours": 4.63
+  },
+  {
+   "depart_tick": 1997,
+   "dv_kms": 4.947,
+   "tof_hours": 5.41
+  },
+  {
+   "depart_tick": 2065,
+   "dv_kms": 4.992,
+   "tof_hours": 4.28
+  },
+  {
+   "depart_tick": 2184,
+   "dv_kms": 4.982,
+   "tof_hours": 5.4
+  },
+  {
+   "depart_tick": 2231,
+   "dv_kms": 4.894,
+   "tof_hours": 6.18
+  },
+  {
+   "depart_tick": 2278,
+   "dv_kms": 4.941,
+   "tof_hours": 6.97
+  },
+  {
+   "depart_tick": 2299,
+   "dv_kms": 4.875,
+   "tof_hours": 5.02
+  },
+  {
+   "depart_tick": 2346,
+   "dv_kms": 4.811,
+   "tof_hours": 5.81
+  },
+  {
+   "depart_tick": 2393,
+   "dv_kms": 4.917,
+   "tof_hours": 6.6
+  },
+  {
+   "depart_tick": 2414,
+   "dv_kms": 4.85,
+   "tof_hours": 4.65
+  },
+  {
+   "depart_tick": 2461,
+   "dv_kms": 4.809,
+   "tof_hours": 5.44
+  }
+ ]
+}

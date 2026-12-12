@@ -1,0 +1,342 @@
+{
+ "mission": "Factory 1: minimal orbital shipyard at leo_return, first 2T satellite built there without a 2T launch",
+ "send_with": "POST {api}/v1/company/actions body = batches[i].request; lead session or approved daemon only; wait for every expect_receipts item before the next batch; check the stream epoch before each step",
+ "azimuth_deg": 47.72,
+ "yard_kit_mass_t": 9.9,
+ "cargo_t": 3.44,
+ "launch_mass_t": 13.34,
+ "program_sha256": {
+  "yard_autonomy_v1": "947850298739c57c"
+ },
+ "inputs_missing": [
+  "cash and epoch check by the lead (whoami is free)",
+  "a lifter slot: Mission 2 lifter asm-37706 already flown"
+ ],
+ "unproven": [
+  "cargo in launch_transit lands in node inventory",
+  "scrap_assembly yield of a healthy spent upper stage",
+  "recipe name via set_policy runs on shipyard_core",
+  "local build time and receipt text",
+  "Earth refusal threshold for 2T sats (why 1T and 1T+1C are accepted)"
+ ],
+ "batches": [
+  {
+   "id": "b01-register-and-upload",
+   "title": "Register the yard and the 4T satellite, upload the yard autonomy ($0)",
+   "gate_before_send": [
+    "whoami ok",
+    "stream epoch unchanged since the last receipt (rollback guard)",
+    "blueprint slots below 80"
+   ],
+   "expect_receipts": [
+    "register_blueprint ok x2, created_id bp-*",
+    "upload_site_autonomy ok, created_id edge-*"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "register_blueprint",
+      "name": "yard_mk1",
+      "frame": "frame_orbital",
+      "modules": [
+       "shipyard_core",
+       "solar_array",
+       "solar_array",
+       "radiator"
+      ]
+     },
+     {
+      "kind": "register_blueprint",
+      "name": "sat_4t_2r",
+      "frame": "frame_orbital",
+      "modules": [
+       "solar_power_transmitter",
+       "solar_power_transmitter",
+       "solar_power_transmitter",
+       "solar_power_transmitter",
+       "radiator",
+       "radiator"
+      ]
+     },
+     {
+      "kind": "upload_site_autonomy",
+      "name": "yard_autonomy_v1",
+      "source": "def step_site(telem, mem):\n    # Shipyard autonomy: make zero_g_semiconductors from refined_rare + silicon until the stock covers the next build,\n    # hold the bus cool, shed load in flares, dodge debris. Nothing here is stand-proven.\n    T = telem.get(\"bus_temp_k\", 290.0)\n    cap = max(1.0, telem.get(\"battery_cap_kwh\", 1.0))\n    soc = telem.get(\"battery_kwh\", 0.0) / cap\n    rare = telem.get(\"inv_refined_rare\", 0.0)\n    si = telem.get(\"inv_silicon\", 0.0)\n    semis = telem.get(\"inv_zero_g_semiconductors\", 0.0)\n    want = mem.get(\"semis_target\", 0.9)\n\n    duty = mem.get(\"duty\", 1.0)\n    cmd = {}\n\n    # Thermal governor: full duty to 330 K, linear down to zero at 360 K.\n    target = clamp((360.0 - T) / 30.0, 0.0, 1.0)\n    if T > mem.get(\"prevT\", T) + 2.0:\n        target = target * 0.7\n    mem[\"prevT\"] = T\n    if target < duty:\n        duty = max(target, duty - 0.4)\n    else:\n        duty = min(target, duty + 0.1)\n    if soc < 0.15:\n        duty = min(duty, 0.3)\n\n    # Recipe: one batch needs 0.35 t refined_rare and 0.90 t silicon per 0.55 t output.\n    if semis < want and rare >= 0.35 and si >= 0.9:\n        cmd[\"recipe\"] = \"fabricate_zero_g_semiconductors\"\n        cmd[\"enabled\"] = True\n    else:\n        cmd[\"enabled\"] = False\n\n    if telem.get(\"flare_active\", False):\n        duty = min(duty, 0.5)\n        cmd[\"edac_scrub\"] = True\n    cme = telem.get(\"cme_eta_ticks\", 0)\n    if cme > 0 and cme < 3:\n        duty = min(duty, 0.3)\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"edac_seu_count\", 0) > 0:\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"sel_latched\", False):\n        cmd[\"avionics_power_cycle\"] = True\n    if telem.get(\"collision_risk_pct\", 0.0) > 25.0:\n        cmd[\"evade_conjunction\"] = True\n    if telem.get(\"has_active_fault\", False) or telem.get(\"health\", 1.0) < 0.98:\n        cmd[\"auto_repair\"] = True\n        cmd[\"repair_kw\"] = 2.0\n\n    mem[\"duty\"] = duty\n    cmd[\"duty_cycle\"] = duty\n    return cmd\n"
+     }
+    ],
+    "idempotency_key": "fy-b01-register-and-upload"
+   }
+  },
+  {
+   "id": "b02-build-yard-kit-lifter-and-cargo",
+   "title": "Build the yard as a packed kit (about 116,250), a new Starter Lifter (about 185,153) and buy the first cargo (about 109,000)",
+   "gate_before_send": [
+    "b01 receipts ok",
+    "cash >= 750000",
+    "Phase 3 launch of beam_sat_1 (tick 1286) landed: its lifter asm-37706 is spent"
+   ],
+   "expect_receipts": [
+    "build_assembly ok, kit-* label yard_1",
+    "build_assembly ok, asm-* label factory_lifter_4",
+    "spot_trade ok x3: refined_rare 1.37, silicon 1.47, avionics 0.60 in pad inventory"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "yard_mk1",
+      "node_id": "earth_spaceport_america",
+      "packed": true,
+      "label": "yard_1"
+     },
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "bp_starter_lifter_mk1",
+      "node_id": "earth_spaceport_america",
+      "label": "factory_lifter_4"
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "refined_rare",
+      "delta_tonnes": 1.37
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "silicon",
+      "delta_tonnes": 1.47
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "avionics",
+      "delta_tonnes": 0.6
+     }
+    ],
+    "idempotency_key": "fy-b02-build-yard-kit-lifter-and-cargo"
+   }
+  },
+  {
+   "id": "b03-bind-and-buy-propellant",
+   "title": "Bind ascent_v1 and buy propellant (about 106,500)",
+   "gate_before_send": [
+    "b02 receipts ok",
+    "home_weather.clearance clear or caution",
+    "no other launch from this pad bought propellant in the last 40 ticks (fuel impact, REPORT section 9)"
+   ],
+   "expect_receipts": [
+    "bind_flight_software ok",
+    "spot_trade ok x3 (lox 415, lch4 91, lh2 16)"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "bind_flight_software",
+      "assembly_id": "factory_lifter_4",
+      "phase": "ascent",
+      "program_id": "ascent_v1"
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lox",
+      "delta_tonnes": 415.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lch4",
+      "delta_tonnes": 91.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "lh2",
+      "delta_tonnes": 16.0
+     }
+    ],
+    "idempotency_key": "fy-b03-bind-and-buy-propellant"
+   }
+  },
+  {
+   "id": "b04-refuel",
+   "title": "Load both stages from pad inventory",
+   "gate_before_send": [
+    "b03 receipts ok"
+   ],
+   "expect_receipts": [
+    "refuel_assembly ok, fuel_t about 520"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "refuel_assembly",
+      "assembly_id": "factory_lifter_4",
+      "lox_tonnes": 414.07,
+      "lch4_tonnes": 90.2,
+      "lh2_tonnes": 15.73
+     }
+    ],
+    "idempotency_key": "fy-b04-refuel"
+   }
+  },
+  {
+   "id": "b05-launch",
+   "title": "Launch the yard kit plus 3.44 t of cargo (13.34 t of 13.5 t) to leo_return",
+   "gate_before_send": [
+    "b04 receipt ok",
+    "home_weather.clearance == clear (never weather_override)",
+    "stand evidence for ascent_v1 at 13.5 t exists (flight/ascent/REPORT.md)"
+   ],
+   "expect_receipts": [
+    "launch_transit ok",
+    "flight_playback outcome success",
+    "lifter at leo_return, in_transit false"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "launch_transit",
+      "assembly_id": "factory_lifter_4",
+      "destination_node": "leo_return",
+      "launch_azimuth_deg": 47.72,
+      "kits": [
+       "yard_1"
+      ],
+      "cargo": {
+       "refined_rare": 1.37,
+       "silicon": 1.47,
+       "avionics": 0.6
+      }
+     }
+    ],
+    "idempotency_key": "fy-b05-launch"
+   }
+  },
+  {
+   "id": "b06-deploy-bind-scrap",
+   "title": "Unpack the yard, bind autonomy, start semis, scrap the spent lifter (PROBE 1: cargo landed in node inventory, PROBE 2: scrap yield)",
+   "gate_before_send": [
+    "b05 flight_playback success and lifter at leo_return",
+    "check telemetry inv_refined_rare 1.37, inv_silicon 1.47, inv_avionics 0.60 at leo_return (cargo arrival is UNPROVEN)"
+   ],
+   "expect_receipts": [
+    "deploy_kit ok, asm-* label yard_1_leo",
+    "bind_site_autonomy ok",
+    "set_policy ok",
+    "scrap_assembly ok; read inv_structural_parts and inv_metals after the next tick"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "deploy_kit",
+      "kit_id": "yard_1",
+      "label": "yard_1_leo"
+     },
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "yard_1_leo",
+      "program_id": "yard_autonomy_v1"
+     },
+     {
+      "kind": "set_policy",
+      "assembly_id": "yard_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0,
+      "recipe": "fabricate_zero_g_semiconductors"
+     },
+     {
+      "kind": "scrap_assembly",
+      "assembly_id": "factory_lifter_4"
+     }
+    ],
+    "idempotency_key": "fy-b06-deploy-bind-scrap"
+   }
+  },
+  {
+   "id": "b07-second-launch-cargo",
+   "title": "Buy the rest of the first 2T satellite BOM (about 68,000 with scrap parts 5 t, about 100,000 without); then repeat b02 (lifter only), b03, b04 and launch with cargo only (launch_transit without kits)",
+   "gate_before_send": [
+    "b06 receipts ok",
+    "inv_zero_g_semiconductors at leo_return >= 0.5 t after 12 ticks (PROBE 3: recipe runs)",
+    "scrap yield read: structural_parts t per spent stage = ___; parts line = 9.0 minus that amount (4.0 assumes 5 t); if the yield is 0 buy 9.0 parts and 1.6 avionics (12.5 t incl. margin, fits one launch)"
+   ],
+   "expect_receipts": [
+    "spot_trade ok x2"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "structural_parts",
+      "delta_tonnes": 4.0
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "avionics",
+      "delta_tonnes": 1.6
+     }
+    ],
+    "idempotency_key": "fy-b07-second-launch-cargo"
+   }
+  },
+  {
+   "id": "b08-build-first-sat-in-orbit",
+   "title": "After every BOM tonne is at leo_return: build the 2T satellite blueprint beam_sat_mk1 locally (PROBE 4: local build, ticks, receipt text)",
+   "gate_before_send": [
+    "inv at leo_return covers parts 9.0, avionics 2.13, refined_rare 0.8, zero_g_semiconductors 0.9 (the blueprint check of tick 1055 names exactly 0.80 and 0.90)"
+   ],
+   "expect_receipts": [
+    "build_assembly ok, asm-* label beam_sat_y1 at leo_return, cash fee 0"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "beam_sat_mk1",
+      "node_id": "leo_return",
+      "use_local_fabrication": true,
+      "label": "beam_sat_y1"
+     }
+    ],
+    "idempotency_key": "fy-b08-build-first-sat-in-orbit"
+   }
+  }
+ ],
+ "fallbacks": [
+  {
+   "id": "f1-commission-at-bluehats",
+   "when": "b08 refused or yard build fails but BOM is at leo_return: use the public rival yard asm-37117 (leo_shipyard_1, fee 5,500 USD/t, tariff public)",
+   "request": {
+    "actions": [
+     {
+      "kind": "commission_shipyard_build",
+      "shipyard_assembly_id": "asm-37117",
+      "blueprint_id": "beam_sat_mk1",
+      "max_fee_per_t": 6500.0,
+      "label": "beam_sat_y1"
+     }
+    ],
+    "idempotency_key": "fy-f1-commission-at-bluehats"
+   }
+  },
+  {
+   "id": "f2-semis-bought",
+   "when": "PROBE 3 fails (no semis after 12 ticks with rare and silicon present): buy the 0.9 t semis at the pad instead (about 133,000) and fly it with the next cargo",
+   "request": {
+    "actions": [
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "zero_g_semiconductors",
+      "delta_tonnes": 0.9
+     }
+    ],
+    "idempotency_key": "fy-f2-semis-bought"
+   }
+  }
+ ]
+}

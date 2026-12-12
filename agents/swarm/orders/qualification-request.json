@@ -1,0 +1,73 @@
+{
+ "tick": 2556,
+ "request": {
+  "target": "Qualify a new high-energy vehicle to eml2_halo and its ascent and transfer/insertion programs, carrying 2 beamed-energy transmitters. No mission flies this tick (hold).",
+  "existing_assets": [
+   "astro/highorbit/design_search.py",
+   "astro/highorbit/sizing.py",
+   "astro/highorbit/final_design.py",
+   "astro/highorbit/economics.py",
+   "astro/solver/transfer.py",
+   "astro/solver/lambert.py",
+   "martin/tools/plan_transfer.py",
+   "flight/heavy/vehicle.py",
+   "flight/heavy/ascent_template.py",
+   "flight/heavy/twin_h.py",
+   "flight/heavy/run_cfg.py",
+   "flight/ascent/ascent_v1.py",
+   "flight/ascent/lint_vm.py",
+   "flight/ascent/dispersion.py",
+   "flight/ascent/stand.py"
+  ],
+  "work_items": [
+   {
+    "item": "1. Run a delivery study for eml2_halo with 2 beamed-energy transmitters. None exists yet. Size the vehicle and get cost, revenue per tick and payback.",
+    "tool": "astro/highorbit/design_search.py with sizing.py and economics.py",
+    "pass_signal": "One closed design reaches eml2_halo with positive propellant margin, costs at most 1,200,000 USD, uses at most 2 units and pays back in at most 2,500 ticks."
+   },
+   {
+    "item": "2. Freeze that design as a blueprint and vehicle definition for the heavy line.",
+    "tool": "astro/highorbit/final_design.py, then flight/heavy/vehicle.py",
+    "pass_signal": "The vehicle file loads and its mass, stage and delta-v numbers match the study from item 1."
+   },
+   {
+    "item": "3. Compute the transfer from parking orbit to eml2_halo and the halo insertion burn, with an explicit tof_hours.",
+    "tool": "martin/tools/plan_transfer.py backed by astro/solver/transfer.py and lambert.py",
+    "pass_signal": "The solver converges, tof_hours is written out as a number, and total delta-v is within the vehicle budget from item 2."
+   },
+   {
+    "item": "4. Write the ascent program for the new vehicle from the heavy template, using ascent_v1 as the reference. End it with an explicit throttle 0.0 cutoff inside a valid parking orbit.",
+    "tool": "flight/ascent/lint_vm.py",
+    "pass_signal": "Lint reports 0 errors and the throttle 0.0 cutoff is present."
+   },
+   {
+    "item": "5. Write the transfer and insertion program from the item 3 solution, with tof_hours explicit.",
+    "tool": "flight/ascent/lint_vm.py",
+    "pass_signal": "Lint reports 0 errors and tof_hours is present in every transfer step."
+   },
+   {
+    "item": "6. Fly both programs end to end on the local twin, then run dispersions.",
+    "tool": "flight/heavy/twin_h.py, then flight/ascent/dispersion.py",
+    "pass_signal": "Nominal run cuts off in a valid orbit and ends inserted at eml2_halo with propellant left, and all dispersion cases also pass."
+   },
+   {
+    "item": "7. Paid stand run A (2,000 USD): new vehicle with its ascent program. Only after items 4 to 6 pass.",
+    "tool": "flight/ascent/stand.py (flight stand, qualification-request.json already open)",
+    "pass_signal": "The stand returns a clear pass and the vehicle and ascent program appear in the qualified list. On an ambiguous transport error, do not retry; check the run status first."
+   },
+   {
+    "item": "8. Paid stand run B (2,000 USD): transfer and insertion program to eml2_halo on the new vehicle.",
+    "tool": "flight/ascent/stand.py (flight stand)",
+    "pass_signal": "The stand returns a clear pass, the program is listed as qualified and the vehicle is listed to eml2_halo. Same no-retry rule on an ambiguous error."
+   },
+   {
+    "item": "9. Reserve: one re-run only if run A or B gives a clear fail. Fix the cause and pass lint and twin again first.",
+    "tool": "flight/ascent/lint_vm.py, flight/heavy/twin_h.py, then flight/ascent/stand.py",
+    "pass_signal": "The stand returns a clear pass on the fixed program. If it fails again, stop and go back to the planner."
+   }
+  ],
+  "stand_runs_needed": 3,
+  "risk": "There is no study or blueprint for eml2_halo yet, so everything depends on item 1 closing inside the treasurer's limits; if it does not, no stand money should be spent. The existing tools were built for ascent and high-orbit work, so the lint and twin may not cover halo insertion without changes, and I have not confirmed that. An ambiguous stand transport error must not be retried, which could leave a run in an unknown state. The stand cost is small: at most 6,000 USD and 3 of the 10 runs left.",
+  "summary": "Nothing can be sent to the stand this tick because the eml2_halo vehicle does not exist yet. The order is: study and size the vehicle, compute the transfer with an explicit tof_hours, write the ascent and transfer/insertion programs, then pass lint, twin and dispersions. Only then do paid flight stand runs start: 2 planned plus 1 reserve, so at most 3 runs and 6,000 USD, with 7 runs left over."
+ }
+}

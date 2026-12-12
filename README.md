@@ -2,10 +2,26 @@
 
 Reading map for every person and agent working here. Read the part for your job, then the docs it names.
 
-## State (2026-12-12)
+## State (2026-12-12, 12:55 PST, tick about 2700): read this first
+
+- Fleet: zero. All six assemblies at `leo_return` were lost between ticks 1680 and 1743 (debris plus failed upkeep). Income is 0 per tick, cash about $3.14M, rank about 48 of 63. The bullets under "Earlier state" describe the time before the loss.
+- Agent swarm: `agents/swarm/` runs in tmux session `fleet`, window `swarm` (sentinel, post-mortem, treasurer, mission planner, flight software). Agents call Claude Fable 5.2, write typed decisions to `agents/swarm/swarm.db`, and never send a game action. `agents/swarm/guard.py` enforces `policy.json` and `qualified.json`. Tests: `python3 -m unittest agents/swarm/test_swarm.py`. Stop it with `touch agents/swarm/STOP`.
+- Policy (Lea): no LEO node, collision risk at most 6%, spend cap $1.2M, cash floor $1.5M, 10 stand runs, no credit. A mission needs a stand-qualified vehicle and an onboard program that passed the autonomy stand in `kessler_debris` and `orbital_conjunction`.
+- Status page: `python3 ground/status.py --port 1212`, then `http://localhost:1212/status` (section `swarm` holds the decision log). Window `status` in tmux serves it.
+- Next: qualify the 3-stage vehicle from `astro/highorbit/vehicle_specs.json` for `meo_ring` or `geo_ring` (beamed energy, the market is nearly empty), teach `ground/cycle.py` to execute orders from `agents/swarm/orders/`, then Azure.
+- Keys: `ANTHROPIC_API_KEY` belongs in `.env` (gitignored). The swarm also reads it from the tmux session environment.
+- Ingestor fix 12:31 PST: the HTTP stream stopped sending `stream_epoch`, the ingestor now keeps the epoch from the WebSocket hello. Rows stored under epoch 0 between ticks 1951 and 2191 belong to epoch 8.
+
+## Earlier state (before the loss)
 
 - Company: Star Fleet, home pad `earth_spaceport_america` (lat 32.99, elevation 1401 m, azimuth corridor 40 to 180 deg).
-- Assets: $4.0M cash, one dry `asm_starter_lifter_1` (blueprint `bp_starter_lifter_mk1`: Stage 1 methalox 410 t, Stage 2 hydrolox 110 t).
+- At tick 1530: cash $3.26M, score $3.77M (rank 38 of 52), leader $21.96M. Income about $2,175 per tick, no running cost. Live numbers: `python3 finance/track.py` (free).
+- In orbit at `leo_return`: `compute_sat_1_leo` (asm-37471), `mixed_sat_1_leo` (asm-37548), `beam_sat_1_leo` (asm-37728), `repair_tender_1_leo` (asm-37837, fabricator), about 30 t structural parts. No rocket on the pad: each launch builds a Starter Lifter (`bp_starter_lifter_mk1`, $185,153) and scraps the stage at deploy.
+- Proven launch recipe (five flights): receipts in `ground/match.db`, ticks 1419 to 1434; fuel 415 t LOX, 91 t LCH4, 16 t LH2; `ascent_v1` (gnc-37417); azimuth 47.72; cargo cap 13.5 t.
+- Running in tmux session `fleet` (outside any Claude session): window `ingestor` (`ground/ingestor.py`), window `keeper` (`ops/keeper.py`, repairs any satellite below 0.90 health; `touch ops/STOP` halts it). Check with `tmux attach -t fleet`.
+- The gap: launches were sent by hand with `ops/send.py`. The hosts require a daemon. `ground/cycle.py` (launch-cycle daemon, unreviewed) and the reviewed-no-go `ground/runner.py` are the starting points; findings in `ground/REPORT.md`.
+- Unreviewed agent output from the interrupted workflow 3: `flight/heavy/`, `flight/booster/booster_v2.py`, `astro/highorbit/`, `astro/factory/`, `intel/`, `agents/durable/` (has a REPORT.md). Martin's code: `martin/` (debris monitor, `powersat_v2.py`).
+- Not done: Azure deploy (`az login` is Lea's), `/status` endpoint for the 3 PM judging, Durable token in `.env`.
 - Match server: `https://space-race.durableintel.com`, 2.5 s per tick, 10,080 ticks total.
 - Azimuth to `leo_return` (51.64 deg): `sin(az) = cos(51.64) / cos(32.99)`, about 47.7 deg.
 

@@ -1,0 +1,21 @@
+{
+  "_note": "What has passed the paid test stand or flown. The guard refuses a mission whose vehicle or program is not listed.",
+  "vehicles": {
+    "bp_starter_lifter_mk1": {
+      "to": [
+        "leo_return"
+      ],
+      "evidence": "five flights, ticks 1419 to 1605"
+    }
+  },
+  "programs": {
+    "ascent_v1": {
+      "phase": "ascent",
+      "vehicle": "bp_starter_lifter_mk1",
+      "evidence": "gnc-37417, five flights"
+    }
+  },
+  "stand_runs_used": 0,
+  "autonomy": {},
+  "_note_autonomy": "program name -> scenarios passed on the paid autonomy stand. The guard needs one program that covers every scenario in policy.required_autonomy_scenarios."
+}

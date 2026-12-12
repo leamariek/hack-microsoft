@@ -1,0 +1,148 @@
+{
+ "target": "meo_ring",
+ "threshold_kms": 5.35,
+ "start": 1600,
+ "n": 900,
+ "windows": [
+  {
+   "depart_tick": 1628,
+   "dv_kms": 5.118,
+   "tof_hours": 3.64
+  },
+  {
+   "depart_tick": 1644,
+   "dv_kms": 5.201,
+   "tof_hours": 2.99
+  },
+  {
+   "depart_tick": 1660,
+   "dv_kms": 5.229,
+   "tof_hours": 2.34
+  },
+  {
+   "depart_tick": 1707,
+   "dv_kms": 5.251,
+   "tof_hours": 3.12
+  },
+  {
+   "depart_tick": 1723,
+   "dv_kms": 5.317,
+   "tof_hours": 2.49
+  },
+  {
+   "depart_tick": 1779,
+   "dv_kms": 5.258,
+   "tof_hours": 3.42
+  },
+  {
+   "depart_tick": 1795,
+   "dv_kms": 5.199,
+   "tof_hours": 2.79
+  },
+  {
+   "depart_tick": 1826,
+   "dv_kms": 5.294,
+   "tof_hours": 4.21
+  },
+  {
+   "depart_tick": 1842,
+   "dv_kms": 5.097,
+   "tof_hours": 3.58
+  },
+  {
+   "depart_tick": 1858,
+   "dv_kms": 5.022,
+   "tof_hours": 2.91
+  },
+  {
+   "depart_tick": 1874,
+   "dv_kms": 5.263,
+   "tof_hours": 2.28
+  },
+  {
+   "depart_tick": 1993,
+   "dv_kms": 5.16,
+   "tof_hours": 3.36
+  },
+  {
+   "depart_tick": 2009,
+   "dv_kms": 5.155,
+   "tof_hours": 2.71
+  },
+  {
+   "depart_tick": 2040,
+   "dv_kms": 5.259,
+   "tof_hours": 4.15
+  },
+  {
+   "depart_tick": 2056,
+   "dv_kms": 5.103,
+   "tof_hours": 3.5
+  },
+  {
+   "depart_tick": 2072,
+   "dv_kms": 5.049,
+   "tof_hours": 2.85
+  },
+  {
+   "depart_tick": 2088,
+   "dv_kms": 5.33,
+   "tof_hours": 2.21
+  },
+  {
+   "depart_tick": 2191,
+   "dv_kms": 5.306,
+   "tof_hours": 3.93
+  },
+  {
+   "depart_tick": 2207,
+   "dv_kms": 5.091,
+   "tof_hours": 3.29
+  },
+  {
+   "depart_tick": 2223,
+   "dv_kms": 5.117,
+   "tof_hours": 2.64
+  },
+  {
+   "depart_tick": 2254,
+   "dv_kms": 5.254,
+   "tof_hours": 4.08
+  },
+  {
+   "depart_tick": 2270,
+   "dv_kms": 5.144,
+   "tof_hours": 3.43
+  },
+  {
+   "depart_tick": 2286,
+   "dv_kms": 5.104,
+   "tof_hours": 2.77
+  },
+  {
+   "depart_tick": 2405,
+   "dv_kms": 5.224,
+   "tof_hours": 3.86
+  },
+  {
+   "depart_tick": 2421,
+   "dv_kms": 5.04,
+   "tof_hours": 3.22
+  },
+  {
+   "depart_tick": 2437,
+   "dv_kms": 5.11,
+   "tof_hours": 2.56
+  },
+  {
+   "depart_tick": 2468,
+   "dv_kms": 5.283,
+   "tof_hours": 4.02
+  },
+  {
+   "depart_tick": 2484,
+   "dv_kms": 5.184,
+   "tof_hours": 3.35
+  }
+ ]
+}

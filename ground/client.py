@@ -92,6 +92,10 @@ class Client:
     def whoami(self) -> dict:
         return self._request("GET", "/v1/company/whoami", retry=True)
 
+    def catalog(self) -> dict:
+        """Free public catalog: node debris and collision risk, prices. Not metered."""
+        return self._request("GET", "/v1/catalog", retry=True)
+
     def send_actions(self, actions: list[dict], key: str) -> dict:
         if not key:
             raise ValueError("idempotency_key is mandatory")

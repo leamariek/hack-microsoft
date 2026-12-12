@@ -120,19 +120,21 @@ class RunnerTests(unittest.TestCase):
             r.execute()
         self.assertIn("safe to repeat", str(cm.exception))
 
-    def test_epoch_reset_receipts_are_seen(self):
-        sim = Sim()
-        r, _ = mk(sim, mission(1))
+    def test_epoch_reset_mid_step_stops_loudly(self):
+        sim = Sim(receipt_delay=5)
         orig = sim.transport
 
         def t(*a):
             res = orig(*a)
             if a[0] == "POST":
                 sim.epoch += 1
-                sim.seq = 0  # server restarted: new epoch, seq restarts below the old cursor
+                sim.seq = 0  # server rolled back: new epoch, seq restarts below the old cursor
             return res
-        sim.transport = t
-        r.execute()
+        sim.transport = t  # must be set before the runner binds the transport
+        r, _ = mk(sim, mission(1))
+        with self.assertRaises(R.MissionStopped) as cm:
+            r.execute()
+        self.assertIn("epoch changed", str(cm.exception))
 
     def test_summary_expectation_mismatch_stops(self):
         m = mission(1)

@@ -1,0 +1,206 @@
+{
+ "K2_geo": {
+  "action": {
+   "kind": "design_parametric_vehicle",
+   "name": "heavy_kick_g2",
+   "frame": "frame_launcher",
+   "stages": [
+    {
+     "name": "Stage1",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 600.0,
+     "engine_count": 17,
+     "thrust_per_engine_kn": 890.4,
+     "nozzle_expansion_ratio": 30.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage2",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 200.0,
+     "engine_count": 4,
+     "thrust_per_engine_kn": 632.4,
+     "nozzle_expansion_ratio": 78.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage3",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 60.0,
+     "engine_count": 1,
+     "thrust_per_engine_kn": 377.5,
+     "nozzle_expansion_ratio": 120.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    }
+   ],
+   "fairing": {
+    "diameter_m": 6.0,
+    "length_m": 16.0,
+    "max_q_pa": 54000.0
+   },
+   "cargo_capacity_t": 16.1
+  },
+  "payload_t": 15.6,
+  "liftoff_t": 964.8,
+  "twr": 1.6,
+  "ascent_leftover_t": 50.3,
+  "kick_dv_ms": 5052,
+  "need_ms": 5047,
+  "vehicle_usd": 324533,
+  "prop_usd": 204409,
+  "buy": {
+   "lox": 737.0,
+   "lh2": 123.0,
+   "lch4": 0
+  },
+  "dry": [
+   58.7,
+   17.93,
+   5.73
+  ],
+  "isp": [
+   442.9,
+   463.8,
+   473.2
+  ]
+ },
+ "K1_geo": {
+  "action": {
+   "kind": "design_parametric_vehicle",
+   "name": "heavy_kick_g1",
+   "frame": "frame_launcher",
+   "stages": [
+    {
+     "name": "Stage1",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 350.0,
+     "engine_count": 11,
+     "thrust_per_engine_kn": 880.6,
+     "nozzle_expansion_ratio": 30.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage2",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 160.0,
+     "engine_count": 3,
+     "thrust_per_engine_kn": 640.5,
+     "nozzle_expansion_ratio": 78.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage3",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 40.0,
+     "engine_count": 1,
+     "thrust_per_engine_kn": 247.7,
+     "nozzle_expansion_ratio": 120.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    }
+   ],
+   "fairing": {
+    "diameter_m": 4.8,
+    "length_m": 12.5,
+    "max_q_pa": 54000.0
+   },
+   "cargo_capacity_t": 8.3
+  },
+  "payload_t": 7.8,
+  "liftoff_t": 617.4,
+  "twr": 1.6,
+  "ascent_leftover_t": 32.4,
+  "kick_dv_ms": 5109,
+  "need_ms": 5047,
+  "vehicle_usd": 226581,
+  "prop_usd": 127705,
+  "buy": {
+   "lox": 471.4,
+   "lh2": 78.6,
+   "lch4": 0
+  },
+  "dry": [
+   35.21,
+   14.4,
+   4.11
+  ],
+  "isp": [
+   442.9,
+   463.8,
+   473.2
+  ]
+ },
+ "K2_meo": {
+  "action": {
+   "kind": "design_parametric_vehicle",
+   "name": "heavy_kick_m2",
+   "frame": "frame_launcher",
+   "stages": [
+    {
+     "name": "Stage1",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 650.0,
+     "engine_count": 19,
+     "thrust_per_engine_kn": 878.1,
+     "nozzle_expansion_ratio": 30.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage2",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 220.0,
+     "engine_count": 4,
+     "thrust_per_engine_kn": 722.8,
+     "nozzle_expansion_ratio": 78.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    },
+    {
+     "name": "Stage3",
+     "propellant": "hydrolox",
+     "propellant_mass_t": 80.0,
+     "engine_count": 1,
+     "thrust_per_engine_kn": 472.7,
+     "nozzle_expansion_ratio": 120.0,
+     "reusable": false,
+     "dry_mass_t": 0.0
+    }
+   ],
+   "fairing": {
+    "diameter_m": 6.0,
+    "length_m": 16.0,
+    "max_q_pa": 54000.0
+   },
+   "cargo_capacity_t": 16.1
+  },
+  "payload_t": 15.6,
+  "liftoff_t": 1063.2,
+  "twr": 1.6,
+  "ascent_leftover_t": 59.5,
+  "kick_dv_ms": 5388,
+  "need_ms": 5356,
+  "vehicle_usd": 353582,
+  "prop_usd": 227359,
+  "buy": {
+   "lox": 814.1,
+   "lh2": 135.8,
+   "lch4": 0
+  },
+  "dry": [
+   63.79,
+   19.74,
+   7.31
+  ],
+  "isp": [
+   442.9,
+   463.8,
+   473.2
+  ]
+ }
+}

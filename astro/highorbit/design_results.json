@@ -1,0 +1,384 @@
+[
+ {
+  "target": "geo_ring",
+  "n_sats": 1,
+  "s3_allowed": true,
+  "design": {
+   "target": "geo_ring",
+   "n_sats": 1,
+   "payload_t": 7.8,
+   "s1": "hydrolox30",
+   "p1": 350,
+   "p2": 160,
+   "p3": 40,
+   "fairing": [
+    4.8,
+    12.5
+   ],
+   "stages": [
+    {
+     "prop": 350,
+     "ptype": "hydrolox",
+     "eps": 30.0,
+     "thrust_kn": 8767.2,
+     "dry_t": 34.412,
+     "n": 10
+    },
+    {
+     "prop": 160,
+     "ptype": "hydrolox",
+     "eps": 78.0,
+     "thrust_kn": 1921.6,
+     "dry_t": 14.401,
+     "n": 3
+    },
+    {
+     "prop": 40,
+     "ptype": "hydrolox",
+     "eps": 120.0,
+     "thrust_kn": 247.7,
+     "dry_t": 4.113,
+     "n": 1
+    }
+   ],
+   "liftoff_t": 616.6,
+   "kick_dv_ms": 5117,
+   "vehicle_usd": 223846,
+   "propellant_usd": 127705,
+   "sats_usd": 103230,
+   "total": 454781,
+   "per_sat": 454781,
+   "leftover_t": 32.44,
+   "twr_liftoff": 1.45,
+   "tonnes": {
+    "lox": 471.35,
+    "lch4": 0.0,
+    "lh2": 78.65,
+    "rp1": 0.0
+   },
+   "stages_count": 3
+  }
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 1,
+  "s3_allowed": false,
+  "design": {
+   "target": "geo_ring",
+   "n_sats": 1,
+   "payload_t": 7.8,
+   "s1": "hydrolox30",
+   "p1": 650,
+   "p2": 120,
+   "p3": 0,
+   "fairing": [
+    4.8,
+    12.5
+   ],
+   "stages": [
+    {
+     "prop": 650,
+     "ptype": "hydrolox",
+     "eps": 30.0,
+     "thrust_kn": 12149.5,
+     "dry_t": 59.853,
+     "n": 14
+    },
+    {
+     "prop": 120,
+     "ptype": "hydrolox",
+     "eps": 120.0,
+     "thrust_kn": 1191.5,
+     "dry_t": 10.934,
+     "n": 2
+    }
+   ],
+   "liftoff_t": 854.4,
+   "kick_dv_ms": 5060,
+   "vehicle_usd": 284950,
+   "propellant_usd": 181771,
+   "sats_usd": 103230,
+   "total": 569951,
+   "per_sat": 569951,
+   "leftover_t": 45.33,
+   "twr_liftoff": 1.45,
+   "tonnes": {
+    "lox": 659.89,
+    "lch4": 0.0,
+    "lh2": 110.11000000000001,
+    "rp1": 0.0
+   },
+   "stages_count": 2
+  }
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 2,
+  "s3_allowed": true,
+  "design": {
+   "target": "geo_ring",
+   "n_sats": 2,
+   "payload_t": 15.6,
+   "s1": "hydrolox30",
+   "p1": 600,
+   "p2": 200,
+   "p3": 60,
+   "fairing": [
+    6.0,
+    16.0
+   ],
+   "stages": [
+    {
+     "prop": 600,
+     "ptype": "hydrolox",
+     "eps": 30.0,
+     "thrust_kn": 13700.7,
+     "dry_t": 57.452,
+     "n": 16
+    },
+    {
+     "prop": 200,
+     "ptype": "hydrolox",
+     "eps": 78.0,
+     "thrust_kn": 2529.6,
+     "dry_t": 17.93,
+     "n": 3
+    },
+    {
+     "prop": 60,
+     "ptype": "hydrolox",
+     "eps": 120.0,
+     "thrust_kn": 377.5,
+     "dry_t": 5.726,
+     "n": 1
+    }
+   ],
+   "liftoff_t": 963.5,
+   "kick_dv_ms": 5062,
+   "vehicle_usd": 320258,
+   "propellant_usd": 204409,
+   "sats_usd": 206460,
+   "total": 731127,
+   "per_sat": 365564,
+   "leftover_t": 50.48,
+   "twr_liftoff": 1.45,
+   "tonnes": {
+    "lox": 737.02,
+    "lch4": 0.0,
+    "lh2": 122.98,
+    "rp1": 0.0
+   },
+   "stages_count": 3
+  }
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 2,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 3,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 3,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 4,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 4,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 5,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "geo_ring",
+  "n_sats": 5,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 1,
+  "s3_allowed": true,
+  "design": {
+   "target": "meo_ring",
+   "n_sats": 1,
+   "payload_t": 7.8,
+   "s1": "hydrolox30",
+   "p1": 400,
+   "p2": 160,
+   "p3": 40,
+   "fairing": [
+    4.8,
+    12.5
+   ],
+   "stages": [
+    {
+     "prop": 400,
+     "ptype": "hydrolox",
+     "eps": 30.0,
+     "thrust_kn": 9541.0,
+     "dry_t": 38.835,
+     "n": 11
+    },
+    {
+     "prop": 160,
+     "ptype": "hydrolox",
+     "eps": 78.0,
+     "thrust_kn": 1921.6,
+     "dry_t": 14.401,
+     "n": 3
+    },
+    {
+     "prop": 40,
+     "ptype": "hydrolox",
+     "eps": 120.0,
+     "thrust_kn": 247.7,
+     "dry_t": 4.113,
+     "n": 1
+    }
+   ],
+   "liftoff_t": 671.0,
+   "kick_dv_ms": 5413,
+   "vehicle_usd": 238977,
+   "propellant_usd": 139837,
+   "sats_usd": 103230,
+   "total": 482044,
+   "per_sat": 482044,
+   "leftover_t": 35.64,
+   "twr_liftoff": 1.45,
+   "tonnes": {
+    "lox": 514.2,
+    "lch4": 0.0,
+    "lh2": 85.80000000000001,
+    "rp1": 0.0
+   },
+   "stages_count": 3
+  }
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 1,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 2,
+  "s3_allowed": true,
+  "design": {
+   "target": "meo_ring",
+   "n_sats": 2,
+   "payload_t": 15.6,
+   "s1": "hydrolox30",
+   "p1": 650,
+   "p2": 220,
+   "p3": 70,
+   "fairing": [
+    6.0,
+    16.0
+   ],
+   "stages": [
+    {
+     "prop": 650,
+     "ptype": "hydrolox",
+     "eps": 30.0,
+     "thrust_kn": 14942.9,
+     "dry_t": 62.282,
+     "n": 17
+    },
+    {
+     "prop": 220,
+     "ptype": "hydrolox",
+     "eps": 78.0,
+     "thrust_kn": 2800.7,
+     "dry_t": 19.665,
+     "n": 4
+    },
+    {
+     "prop": 70,
+     "ptype": "hydrolox",
+     "eps": 120.0,
+     "thrust_kn": 425.1,
+     "dry_t": 6.518,
+     "n": 1
+    }
+   ],
+   "liftoff_t": 1050.9,
+   "kick_dv_ms": 5373,
+   "vehicle_usd": 345428,
+   "propellant_usd": 224793,
+   "sats_usd": 206460,
+   "total": 776681,
+   "per_sat": 388341,
+   "leftover_t": 57.47,
+   "twr_liftoff": 1.45,
+   "tonnes": {
+    "lox": 805.5799999999999,
+    "lch4": 0.0,
+    "lh2": 134.42000000000002,
+    "rp1": 0.0
+   },
+   "stages_count": 3
+  }
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 2,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 3,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 3,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 4,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 4,
+  "s3_allowed": false,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 5,
+  "s3_allowed": true,
+  "design": null
+ },
+ {
+  "target": "meo_ring",
+  "n_sats": 5,
+  "s3_allowed": false,
+  "design": null
+ }
+]

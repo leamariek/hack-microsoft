@@ -1,0 +1,25 @@
+{
+  "_note": "Lea's envelope, ruled 2026-12-12 12:35 PST. Risk limit set to 6% outside LEO by Lea at 12:55 PST, with the autonomy-stand gate; agents may not change it. Agents propose, guard.py enforces, only the executor sends.",
+  "max_collision_risk_pct": 6.0,
+  "forbidden_nodes": [
+    "leo_return",
+    "leo_freeflyer",
+    "leo_equatorial",
+    "sso_polar"
+  ],
+  "spend_cap_usd": 1200000,
+  "cash_floor_usd": 1500000,
+  "max_stand_runs": 10,
+  "allow_credit_draw": false,
+  "insure_first_flight_of_new_vehicle": true,
+  "require_qualified_vehicle": true,
+  "agents_may_tighten_policy": true,
+  "agents_may_loosen_policy": false,
+  "required_autonomy_scenarios": [
+    "kessler_debris",
+    "orbital_conjunction"
+  ],
+  "locked_params": [
+    "max_collision_risk_pct"
+  ]
+}

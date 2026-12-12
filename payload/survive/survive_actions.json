@@ -1,0 +1,170 @@
+{
+ "note": "Lead sends; replace <LIFTER_ID>. Disposal rule for every future launch: scrap_assembly the spent stage in the same window as deploy_kit.",
+ "batches": [
+  {
+   "id": "s1-upload-bind-v5",
+   "title": "Upload autonomy v5 and rebind both satellites ($0)",
+   "gate_before_send": [
+    "stream epoch still 7 (or re-check both asm ids and node leo_return)"
+   ],
+   "expect_receipts": [
+    "upload ok, created_id edge-*",
+    "bind ok x2"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "upload_site_autonomy",
+      "name": "compute_sat_autonomy_v5",
+      "source": "def step_site(telem, mem):\n    # Compute satellite autonomy v5: v4 plus evasion at low risk and parts-aware repair power.\n    T = telem.get(\"bus_temp_k\", 290.0)\n    cap = max(1.0, telem.get(\"battery_cap_kwh\", 1.0))\n    soc = telem.get(\"battery_kwh\", 0.0) / cap\n    solar = telem.get(\"solar_gen_kw\", 0.0)\n    full = max(1.0, telem.get(\"full_duty_draw_kw\", 190.0))\n    base = telem.get(\"base_draw_kw\", 0.0)\n\n    duty = mem.get(\"duty\", 1.0)\n    cmd = {}\n\n    # Thermal governor: full duty to 330 K, linear down to zero at 360 K.\n    # Junction derate starts at 335 K, runaway damage at 395 K.\n    target = clamp((360.0 - T) / 30.0, 0.0, 1.0)\n    if T > mem.get(\"prevT\", T) + 2.0:\n        target = target * 0.7\n    mem[\"prevT\"] = T\n    if target < duty:\n        duty = max(target, duty - 0.4)\n    else:\n        duty = min(target, duty + 0.1)\n\n    # Power governor: protect the battery through eclipse.\n    if soc < 0.15:\n        duty = min(duty, 0.2)\n    elif soc < 0.30:\n        duty = min(duty, 0.6)\n    if solar < 1.0 and soc < 0.5:\n        duty = min(duty, max(0.0, (soc - 0.15) * 2.0))\n\n    # Hazards: flares, CME, debris: shed load, scrub, evade.\n    if telem.get(\"flare_active\", False):\n        duty = min(duty, 0.5)\n        cmd[\"edac_scrub\"] = True\n    cme = telem.get(\"cme_eta_ticks\", 0)\n    if cme > 0 and cme < 3:\n        duty = min(duty, 0.3)\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"edac_seu_count\", 0) > 0:\n        cmd[\"edac_scrub\"] = True\n    if telem.get(\"sel_latched\", False):\n        cmd[\"avionics_power_cycle\"] = True\n    # Debris: evade is free (no damage, no power) so dodge at any real risk.\n    if telem.get(\"collision_risk_pct\", 0.0) > 5.0:\n        cmd[\"evade_conjunction\"] = True\n\n    # Repair: always request it below 0.995; spend real power only when parts sit at the node\n    # (inv_structural_parts, from a scrapped stage or a delivery) and the battery is healthy.\n    h = telem.get(\"health\", 1.0)\n    parts = telem.get(\"inv_structural_parts\", 0.0)\n    need = telem.get(\"repair_parts_needed_t\", 0.0)\n    if telem.get(\"has_active_fault\", False) or h < 0.995:\n        cmd[\"auto_repair\"] = True\n        kw = 2.0\n        if parts > 0.0 and (need <= 0.0 or parts >= need) and soc > 0.4 and T < 330.0:\n            kw = 15.0\n        cmd[\"repair_kw\"] = kw\n\n    # Cooling and cold protection.\n    la = telem.get(\"loop_a_kpa\", 200.0)\n    lb = telem.get(\"loop_b_kpa\", 200.0)\n    if la < 120.0 and lb >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_b\"\n    elif lb < 120.0 and la >= 120.0:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    elif T > 300.0:\n        cmd[\"coolant_loop\"] = \"dual\"\n    else:\n        cmd[\"coolant_loop\"] = \"loop_a\"\n    if T < 245.0:\n        cmd[\"heater_kw\"] = 20.0\n\n    duty = clamp(duty, 0.0, 1.0)\n    mem[\"duty\"] = duty\n    cmd[\"duty_cycle\"] = duty\n    cmd[\"enabled\"] = True\n    return cmd\n"
+     },
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "asm-37471",
+      "program_id": "compute_sat_autonomy_v5"
+     },
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "asm-37548",
+      "program_id": "compute_sat_autonomy_v5"
+     }
+    ],
+    "idempotency_key": "surv-s1-upload-bind-v5"
+   }
+  },
+  {
+   "id": "s2-register-and-build-tender",
+   "title": "Register the repair tender and pack it as a kit (about $110,000)",
+   "gate_before_send": [
+    "cash >= 600000",
+    "register_blueprint accepted (a refusal names the missing BOM; then swap fabricator for shipyard_core is NOT possible, stop and report)"
+   ],
+   "expect_receipts": [
+    "register ok bp-*",
+    "build_assembly ok kit-* label repair_tender_1",
+    "spot_trade ok 4 t structural_parts"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "register_blueprint",
+      "name": "repair_tender_mk1",
+      "frame": "frame_orbital",
+      "modules": [
+       "fabricator",
+       "solar_array",
+       "solar_array",
+       "radiator"
+      ]
+     },
+     {
+      "kind": "build_assembly",
+      "blueprint_id": "repair_tender_mk1",
+      "node_id": "earth_spaceport_america",
+      "packed": true,
+      "label": "repair_tender_1"
+     },
+     {
+      "kind": "spot_trade",
+      "node_id": "earth_spaceport_america",
+      "commodity": "structural_parts",
+      "delta_tonnes": 4.0
+     }
+    ],
+    "idempotency_key": "surv-s2-register-and-build-tender"
+   }
+  },
+  {
+   "id": "s3-launch-tender",
+   "title": "Launch tender kit plus 4 t parts on a fresh fuelled lifter (lifter id from the build receipt; same fuel recipe as mission 1)",
+   "gate_before_send": [
+    "lifter built, bound to ascent_v1, refuelled to about 520 t",
+    "weather clear",
+    "payload 9.2 t kit + 4 t cargo = 13.2 t <= 13.5 t"
+   ],
+   "expect_receipts": [
+    "launch ok, orbit achieved at leo_return",
+    "lifter arrives next tick"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "launch_transit",
+      "assembly_id": "<LIFTER_ID>",
+      "destination_node": "leo_return",
+      "launch_azimuth_deg": 47.72,
+      "kits": [
+       "repair_tender_1"
+      ],
+      "cargo": {
+       "structural_parts": 4.0
+      }
+     }
+    ],
+    "idempotency_key": "surv-s3-launch-tender"
+   }
+  },
+  {
+   "id": "s4-arrival-deploy-scrap-repair",
+   "title": "Same tick window as arrival (within 10 ticks): deploy tender, scrap the spent stage, bind v5, repair both sats",
+   "gate_before_send": [
+    "lifter node_id == leo_return and in_transit false",
+    "deploy_kit receipt first, then resend bind/repair by asm-* id if label resolution fails"
+   ],
+   "expect_receipts": [
+    "deploy ok asm-*",
+    "scrap ok (parts and metals appear at leo_return)",
+    "bind ok",
+    "set_policy ok"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "deploy_kit",
+      "kit_id": "repair_tender_1",
+      "label": "repair_tender_1_leo"
+     },
+     {
+      "kind": "scrap_assembly",
+      "assembly_id": "<LIFTER_ID>"
+     },
+     {
+      "kind": "bind_site_autonomy",
+      "assembly_id": "repair_tender_1_leo",
+      "program_id": "compute_sat_autonomy_v5"
+     },
+     {
+      "kind": "set_policy",
+      "assembly_id": "repair_tender_1_leo",
+      "enabled": true,
+      "duty_cycle": 1.0
+     }
+    ],
+    "idempotency_key": "surv-s4-arrival-deploy-scrap-repair"
+   }
+  },
+  {
+   "id": "s5-repair-sats",
+   "title": "Repair both satellites (run after s4 receipts; resend until health stops rising)",
+   "gate_before_send": [
+    "tender bound and enabled, structural_parts present at leo_return"
+   ],
+   "expect_receipts": [
+    "repair_assembly ok x2, health up in telemetry_pulse; error text names the missing item otherwise"
+   ],
+   "request": {
+    "actions": [
+     {
+      "kind": "repair_assembly",
+      "assembly_id": "asm-37471"
+     },
+     {
+      "kind": "repair_assembly",
+      "assembly_id": "asm-37548"
+     }
+    ],
+    "idempotency_key": "surv-s5-repair-sats"
+   }
+  }
+ ]
+}
