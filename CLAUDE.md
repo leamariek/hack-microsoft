@@ -8,7 +8,7 @@ State, services and rules: README.md. Goal and path: PLAN.md. Event docs: https:
 - Never run `git push` unless Lea asks in the current conversation.
 - No em-dashes in prose or comments.
 - Server keeps only a short ring of recent ticks: every ingestor persists the full stream (SQLite WAL keyed by `(stream_epoch, seq)`).
-- Read `spacerace-docs/live/SKILL.md` (the server's only current spec) and the Flight facts in README.md before writing ground or flight code. Refetch the spec before every flight.
+- Read `spacerace-docs/live/SKILL.md` (the server's only current spec) and "What the swarm has learned" in README.md before writing ground or flight code. Refetch the spec before every flight.
 - Lint (`python3 martin/tools/lint_vm.py <file> step`), pass 50 seeds on the twin, then one paid stand run ($2,000) right before every launch.
 - Never budget a transfer from our own solver: use the server's measured cost.
 

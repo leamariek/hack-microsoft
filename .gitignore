@@ -18,3 +18,12 @@ node_modules/
 
 # Large generated data
 *.pkl
+
+# Local runtime state
+ground/state/
+agents/swarm/runs/
+agents/swarm/orders/
+agents/swarm/swarm.db*
+agents/swarm/journal.db*
+agents/swarm/status.json
+agents/swarm/STOP

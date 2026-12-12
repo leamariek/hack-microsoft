@@ -1,117 +1,107 @@
-# Star Fleet: Space Race ground segment
+# Star Flex: an autonomous space company run by an agent swarm
 
-Reading map for every person and agent working here. Live numbers: `python3 finance/track.py` (free). Live agents: `http://localhost:1212/status`.
+Built by Lea Korsawe and Martin Kawalski for the Systems of Intelligence hackathon (Durable Intelligence, Anthropic, Microsoft) on 2026-12-12. The company competes in Space Race, a shared real-time physics simulation of the solar system: every team starts with $4M, a launch pad and an empty flight computer.
 
-## Now
+Agents decide, a deterministic guard enforces the owners' policy, and only our own daemons send actions to the match server. Every spending step advances on a verified receipt, never on an HTTP 200.
 
-| | |
-|---|---|
-| Company | Star Flex (`co-41923`), home pad `earth_punta_arenas` (lat -53.16, elevation 38 m, azimuth corridor 80 to 200 deg), $4.0M cash, no hardware |
-| Retired | Star Fleet (`co-36951`): stage, satellite kit, metals and parts stranded at `leo_return`. Its token is no longer used |
-| Match | `https://space-race.durableintel.com`, 2.5 s per tick, 10,080 ticks. The only spec is `/SKILL.md` (v18.3), copied to `spacerace-docs/live/SKILL.md` |
-| Submission | Public GitHub repository and a demo video of at most 60 s, before the organizers lock submissions (`#/submit`) |
-| Blocker | Nothing is stand-qualified from the new pad |
+## Architecture
 
-## Next, in order
+```mermaid
+flowchart LR
+  S[(Match server<br/>REST + WebSocket)] -->|stream| I[Ingestor] --> DB[(SQLite<br/>match.db)]
+  DB --> A[Agent swarm<br/>Claude Fable 5.2]
+  A -->|proposal| G{Guard<br/>policy.json}
+  G -->|accepted order| X[Executors<br/>cycle, supply, transfer]
+  X -->|actions + idempotency key| S
+  E[Engineering agent<br/>Claude Opus 5.5] -->|stand-proven programs| Q[(qualified.json)] --> G
+  W[Stewards, one per asset<br/>Claude Sonnet 5.5] -->|asset actions| G
+  DB --> ST[Status page :1212]
+```
 
-1. Submit the repository and the video.
-2. Decide the first mission for Star Flex from measured costs (see Flight facts): from this pad `sso_polar` is in reach at azimuth 192.7, `leo_return` only with a plane change.
-3. Stand-test the exact program, vehicle, pad, azimuth and payload on the current server right before any launch.
-
-## What runs (tmux session `fleet`)
-
-| Window | Process | Job |
+| Layer | Who | What it does |
 |---|---|---|
-| `ingestor` | `ground/ingestor.py` | The only stream reader. Stores every packet in `ground/match.db`, keyed by `(stream_epoch, seq)` |
-| `swarm` | `agents/swarm/swarm.py run` | The direction agents decide on triggers from our database. Stop: `touch agents/swarm/STOP` |
-| `status` | `ground/status.py --port 1212` | Read-only status with the swarm's decision log |
+| Direction | Sentinel, post-mortem, treasurer, mission planner (Fable 5.2) | Read our own database on triggers, return typed JSON decisions, never send actions |
+| Engineering | Flight-software subagent (Opus 5.5, `.claude/agents/`, skill `qualify-vehicle`) | Writes and qualifies flight programs: lint, local twin, 50 seeds, one paid stand run |
+| Operations | One steward per asset (Sonnet 5.5) | Watches its own asset, proposes policy, repair or autonomy changes inside a narrow authority |
+| Guard | `agents/swarm/guard.py`, no model | Checks every proposal against `policy.json` and `qualified.json`. Agents may tighten the policy, never loosen it |
+| Executors | `ground/cycle.py`, `ground/tanker.py`, `ground/transfer.py` | The only senders. State is written before each send, steps complete on receipts, a stream epoch change halts them |
+| Durability | `agents/swarm/durable.py` | Missions, assets and agent decisions are journaled workflows: a restart never repeats a decision or an order |
 
-## Agent team (`agents/swarm/`)
+Durable Intelligence is integrated through the `spacerace` MCP server, which our Claude Code sessions and subagents use to read the spec, the catalog and our state.
 
-Agents propose, the guard enforces, the executor sends. No agent sends a game action.
-
-| Layer | Agent | Model | Trigger | Output |
-|---|---|---|---|---|
-| Direction | Sentinel | Fable 5.2 | every 40 ticks | go, hold or no-go per orbital node, market note |
-| Direction | Post-mortem | Fable 5.2 | new loss events | cause, timeline, rule changes |
-| Direction | Treasurer | Fable 5.2 | every 100 ticks | spend verdict inside the envelope |
-| Direction | Mission planner | Fable 5.2 | sentinel and treasurer current | mission order or hold |
-| Engineering | Flight software | Opus 5.5, Claude Code subagent | planner needs a qualification | qualified vehicle with evidence |
-| Operations | Steward, one per asset | Sonnet 5.5 | first sight, state change, fault, heartbeat | policy, repair or autonomy proposal for its own asset |
-
-- `guard.py`: deterministic checks against `policy.json` and `qualified.json`. Accepted orders land in `orders/`.
-- `llm.py`: one Claude call per decision with a JSON schema. Without credentials each agent falls back to its rule and says so.
-- `store.py`: decision log in `swarm.db`. One key decides once.
-- `pool.py`: the steward pool. Hundreds of stewards in one process, 20 model calls at a time. Switch on with `SWARM_STEWARDS=1`.
-- `durable.py`: every mission, asset and agent decision is a journaled workflow in `journal.db`. A mission step completes only on its receipt, and an agent decision runs exactly once across restarts.
-- Flight-software agent: `.claude/agents/flight-software.md` with the skill `.claude/skills/qualify-vehicle/`, started headless by `fs_runner.py` when `SWARM_AGENT_EFFORT` is set. Its only paid call is `stand.py`, which enforces the stand budget and writes `qualified.json`.
-- Tests: `python3 -m unittest agents/swarm/test_swarm.py` (guard envelope, policy lock, steward authority, exactly-once decisions, receipt-only mission steps).
-
-## Durable Intelligence
-
-The whole Durable integration is the MCP server `spacerace` at `https://space-race.durableintel.com/mcp` (connected, local scope of this project). Claude Code sessions and subagents started in this folder use it to read specs, the catalog and our state. It is for development and inspection: live operations run from our services.
-
-## Policy (Lea's envelope, `agents/swarm/policy.json`)
+## Policy the guard enforces
 
 | Rule | Value |
 |---|---|
-| LEO nodes | forbidden as a destination |
-| Collision risk at the destination | at most 6%, locked, only Lea changes it |
-| Spend cap | $1.2M |
+| Destinations | No LEO or SSO node as a final destination |
+| Collision risk at the destination | At most 6%, locked to the owners |
 | Cash floor | $1.5M |
 | Paid stand runs | 10 |
-| Credit draw | never |
-| Vehicle | stand-qualified for the destination |
-| Onboard program | passed the autonomy stand in `kessler_debris` and `orbital_conjunction` |
+| Credit | Never drawn |
+| Vehicle | Stand-qualified for the destination from the company's own pad |
+| Onboard program | Passed the autonomy stand in `kessler_debris` and `orbital_conjunction` |
 
-## Flight facts that hold (measured on the live server)
+## What the swarm has learned in the live match
 
-- The spec changes during the match. Fetch `/SKILL.md` before every flight and diff it against `spacerace-docs/live/SKILL.md`. The `/docs/*` pages are gone.
-- A flight program reads every telemetry field with `telem.get(key, default)`. The server dropped `body_mu_m3_s2`, and a program that indexed it was destroyed at T+0 with its rocket and cargo ($295k).
-- One paid stand run ($2,000) of the exact program, vehicle, pad, azimuth and payload comes right before every launch. A pass from earlier in the day proves nothing after a server change.
-- The stand tests the ascent only. The cost of an orbital transfer is known only from the server: a refused `launch_transit` states the propellant it needs (about $9 per attempt).
-- A transfer burns the stage's own tank first and takes the shortfall from our inventory at the departure node. The receipt reports the shortfall in LOX.
-- The server charges about 6.2 km/s from `leo_return` (51.6 deg) to `geo_ring` in mode `low_energy` with `tof_hours` of 16 or more, and far more for short flights (5.3 h: about twice the propellant). Our Lambert solver says 4.9 km/s and is not to be trusted for budgets.
-- Measured need for that transfer: about 66 t of hydrolox for 23.3 t of stage, bus and one 7.8 t satellite kit. The M3 (three stages, 1,060 t) arrives with 53 t: it cannot reach GEO with a satellite.
-- Propellant as cargo works: `launch_transit` with `cargo: {"lox": t, "lh2": t}` lands in our node inventory. It boils off about 0.2% per tick, and a stage without power vents about 0.1 t per tick. Propellant delivered by several tankers decays faster than it accumulates.
-- Starter Lifter (`bp_starter_lifter_mk1`, $185,153 plus about $110k of fuel): 13.2 t of cargo to a 195 km orbit with `flight/ascent/ascent_v1b.py`, proven on the stand and in two flights from Spaceport America (azimuth 47.72). Fuel: 415 t LOX, 91 t LCH4, 16 t LH2.
-- Every LEO and SSO node and `meo_ring` sat at 90% to 100% collision risk in the afternoon. `geo_ring` was near 3%.
-- A spent stage is scrapped right after arrival: it yields metals and structural parts at the node and cannot shatter.
-- A blueprint with two `solar_power_transmitter` is refused on Earth. One is accepted.
-- A stream epoch change is a server rollback: check the epoch and the asset's node before every step.
-- Martin's sandbox (`martin/swarm`) assumes the cheap transfer: its results do not hold.
+Measured on the match server. The agents' skill and the repository rules point here.
 
-## Code
+- **The spec changes during the match.** A flight program that indexed a telemetry field the server had since dropped was destroyed at T+0 with its rocket and cargo. Programs read every field with `telem.get(key, default)`, and the exact program, vehicle, pad, azimuth and payload fly on the paid stand ($2,000) right before every launch. The current spec is `/SKILL.md` on the match server.
+- **Transfers cost what the server says, not what our solver says.** From `leo_return` to `geo_ring` the server charges about 6.2 km/s in mode `low_energy` with `tof_hours` of 16 or more (short flights cost about twice the propellant), against 4.9 km/s from our Lambert model. A refused transfer costs about $9 and states the propellant it needs: budgets come from there.
+- **A transfer burns the stage's own tank first,** then takes the shortfall from our inventory at the departure node. Propellant carried up as `cargo` lands in that inventory. It boils off about 0.2% per tick, and a stage without power vents about 0.1 t per tick, so tanker deliveries decay faster than they stack.
+- **Value is built in orbit, not launched.** Hardware launched from Earth is appraised below its cost (our shipyard: $477k to put up, about $105k appraised). Fabricating at the shipyard from scrapped stages costs $0 and adds value (first solar farm: about $99k).
+- **Low orbit is a debris field.** Every LEO and SSO node reached 75% to 100% collision risk during the afternoon, `geo_ring` stayed near 3% to 5%. The sentinel reads the risk each pass.
 
-| Folder | Contents |
+| Measured | Value |
 |---|---|
-| `ground/` | `env.py` (settings from the process environment, then `.env`), ingestor, API client, `cycle.py` mission executor, `tanker.py`, `transfer.py`, status endpoint |
-| `agents/swarm/` | The agent swarm |
-| `agents/durable/` | Workflow journal that advances only on receipts, failure analysis |
-| `flight/ascent/` | Local RK4 twin, `ascent_v1.py`, VM linter, dispersion sweep, stand evidence |
-| `flight/heavy/`, `astro/highorbit/` | Custom vehicle and delivery studies for MEO and GEO (numbers unreviewed) |
-| `astro/solver/` | Kepler propagator, Lambert and porkchop solver (`tof_hours`) |
-| `payload/` | Satellite blueprints and `step_site` programs |
-| `martin/` | Martin's ground segment, debris monitor, `powersat_v2.py` |
-| `finance/`, `ops/` | Ledger, `keeper.py` (repairs satellites below 0.90 health), `send.py` |
+| Starter Lifter (`bp_starter_lifter_mk1`) | About $190k plus $95k of fuel (415 t LOX, 91 t LCH4, 16 t LH2). 13.2 t to a 195 km orbit with `flight/ascent/ascent_v1b.py` |
+| From Punta Arenas (lat -53.2) | Azimuth 90 reaches `leo_return` with a small plane change, 6.6 t of propellant left |
+| Scrapping a Starter stage at the node | 21.2 t metals, 14.1 t structural parts |
+| Orbital frame | At most 8 modules |
+| Shipyard kit (frame, shipyard core, solar array, radiator, battery) | 11.05 t, $119,700 |
+| Avionics bought on Earth | About $34,600 per tonne. Every module needs some, scrapping yields none |
+| M3 (Martin's three-stage, 1,060 t) | Reaches orbit with 53 t left: not enough to take a 7.8 t satellite on to GEO |
 
-## Docs (`spacerace-docs/`, local copies of the server's ICDs)
+## Running it
 
-| File | Read it for |
+Requires Python 3.12, `uv` and tmux. Settings come from the process environment, then from `.env` (gitignored):
+
+| Variable | Meaning |
 |---|---|
-| `SKILL.md` | Architecture mandate, the five subsystems |
-| `protocol.md` | Auth, WebSocket stream, packet schemas, rate limits, errors |
-| `physics.md` | RK4 flight equations, atmosphere, success envelopes, Lambert, thermal, NEV |
-| `flight-vm.md` | Python-subset grammar, `telem` keys, command dicts, stand fields and billing |
-| `actions.md` | All 48 actions, caps, vehicle and blueprint schemas, markets |
-| `catalog.json` | Spaceports, nodes, modules, recipes, prices (snapshot: `/v1/catalog` is live and free) |
+| `SPACERACE_API_URL` | Match server, for example `https://space-race.durableintel.com` |
+| `SPACERACE_API_TOKEN` | Team token `sr-...` |
+| `SPACERACE_DB` | Stream database, default `ground/match.db` |
+| `ANTHROPIC_API_KEY` | For the agents |
 
-## Rules for this repo
+```bash
+tmux new-session -d -s fleet -n ingestor 'uv run --with websockets --with httpx ground/ingestor.py'
+tmux new-window -t fleet -n swarm 'uv run --with anthropic agents/swarm/swarm.py run'
+tmux new-window -t fleet -n status 'python3 ground/status.py --port 1212'
+python3 ground/cycle.py --dry-run --order agents/swarm/orders/order-<tick>.json    # what an order would send
+```
 
-- Settings and keys come from `.env` through `ground/env.py`. Never print, log or commit a token or key.
-- Live operations run from our services, never from a chat loop. The hosted `/mcp` endpoint is for development only.
-- Every `POST /v1/company/actions` carries a deterministic `idempotency_key`. HTTP 200 means queued: only the `action_receipt` counts.
-- Lint and pass the local twin before a paid stand run (flight $2,000, autonomy $750). Never retry a stand call after an ambiguous transport error.
-- `GET /v1/company/telemetry` and `/v1/company/state` are metered: never call them from code. Read `ground/match.db`.
-- Run Python with `python3` or `uv run --with <pkg>`. The `sqlite3` CLI is not installed: use Python's module.
-- No em-dashes in prose or comments. Pushing is Lea's action.
+Live flight needs an approval file that names the exact order and its hash (`ground/state/cycle_approval.json`). `touch agents/swarm/STOP` pauses the agents. Azure Container Apps with one replica and a single-reader lease: `deploy/README.md`.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| `agents/swarm/` | Agents, guard, policy, qualification evidence, decision log, steward pool, durable layer |
+| `agents/durable/` | Workflow engine: receipt-only advance, journal, rollback hold |
+| `ground/` | Ingestor, API client, executors, order adapter, vehicle profiles, status page |
+| `flight/` | Local RK4 twins, ascent programs, dispersion sweeps, stand evidence |
+| `astro/` | Kepler and Lambert solvers, vehicle and delivery studies |
+| `payload/` | Satellite blueprints and onboard `step_site` programs with their stand results |
+| `ops/` | Operator tools: shipyard fabrication, transfer scan, satellite keeper |
+| `martin/` | Martin's ground segment: sandbox world, swarm, governor, ops portal |
+| `deploy/` | Dockerfile, supervisor and deploy script for Azure Container Apps |
+| `.claude/` | The engineering subagent and its qualification skill |
+
+## Tests
+
+They cover what costs money or hardware: the guard's envelope, the policy lock, steward authority, exactly-once decisions, receipt-only mission steps, the executor's crash, rollback and debris gates, and the solver against reference transfers.
+
+```bash
+python3 -m unittest agents/swarm/test_swarm.py
+(cd ground && python3 -m unittest discover -s tests)
+(cd agents/durable && python3 -m unittest test_durable)
+```

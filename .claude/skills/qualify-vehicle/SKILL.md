@@ -26,7 +26,7 @@ The goal is one entry in `agents/swarm/qualified.json` that the guard can trust:
 2. **Vehicle.** Prefer a blueprint already registered for this company. Otherwise write the `design_parametric_vehicle` action to `agents/swarm/orders/blueprint-request.json` and stop: the executor sends it.
 3. **Ascent program.** Staging for every stage that burns during ascent and an explicit `throttle: 0.0` cutoff. Pass: `python3 martin/tools/lint_vm.py <program> step` prints `OK`.
 4. **Local twin.** Nominal plus 50 seeds from the company's own pad (latitude, elevation, azimuth). Pass: 50 of 50 reach orbit. Save `agents/swarm/evidence/<blueprint>-seeds.json` with `program_sha256`, `seeds`, `passed`, `min_leftover_t`.
-5. **Transfer budget.** Use the server's measured cost from `README.md` (Flight facts), never our solver alone. Pass: tank propellant at arrival covers the transfer with margin, or the mission states where the shortfall comes from.
+5. **Transfer budget.** Use the server's measured cost (`README.md`, What the swarm has learned), never our solver alone. Pass: tank propellant at arrival covers the transfer with margin, or the mission states where the shortfall comes from.
 6. **Paid stand, right before the launch.** `python3 agents/swarm/stand.py flight --blueprint <bp> --program <file> --azimuth <deg> --payload-t <t> --evidence <seeds.json> --qualifies <node>`. A pass from before a server change does not count. After an ambiguous error, stop: a retry could be billed twice.
 7. **Calibrate.** If the stand disagrees with the twin, fix the twin before any further run.
 
