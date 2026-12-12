@@ -1,0 +1,106 @@
+{
+  "register_blueprint": {
+    "kind": "register_blueprint",
+    "name": "powersat_mk1",
+    "frame": "frame_orbital",
+    "modules": [
+      "solar_power_transmitter",
+      "solar_power_transmitter",
+      "radiator"
+    ]
+  },
+  "totals": {
+    "mass_t": 11.6,
+    "import_cost_usd": 179000.0,
+    "power_gen_kw_nameplate": 840.0,
+    "power_draw_kw_full_duty": 29.5,
+    "heat_gen_kw_duty_1": 139.0,
+    "heat_reject_kw_capacity": 258.0,
+    "storage_kwh": 170.0,
+    "slots_used": 3,
+    "slot_capacity": 8,
+    "max_payload_mass_t": 32.0
+  },
+  "alternatives": {
+    "plus_battery_bank": {
+      "mass_t": 13.6,
+      "import_cost_usd": 195000.0,
+      "power_gen_kw_nameplate": 840.0,
+      "power_draw_kw_full_duty": 29.5,
+      "heat_gen_kw_duty_1": 141.0,
+      "heat_reject_kw_capacity": 258.0,
+      "storage_kwh": 1020.0,
+      "slots_used": 4,
+      "slot_capacity": 8,
+      "max_payload_mass_t": 32.0
+    },
+    "plus_second_radiator": {
+      "mass_t": 12.6,
+      "import_cost_usd": 188000.0,
+      "power_gen_kw_nameplate": 840.0,
+      "power_draw_kw_full_duty": 31.0,
+      "heat_gen_kw_duty_1": 139.0,
+      "heat_reject_kw_capacity": 438.0,
+      "storage_kwh": 170.0,
+      "slots_used": 4,
+      "slot_capacity": 8,
+      "max_payload_mass_t": 32.0
+    }
+  },
+  "surrogate_equilibrium_bus_temp_k": {
+    "recommended|heat_follows_sun=False": {
+      "0.0": 263.5,
+      "1.0": 300.6,
+      "1.25": 323.0,
+      "1.5": 345.2
+    },
+    "recommended|heat_follows_sun=True": {
+      "0.0": 263.5,
+      "1.0": 285.4,
+      "1.25": 302.0,
+      "1.5": 320.2
+    },
+    "plus_battery_bank|heat_follows_sun=False": {
+      "0.0": 269.2,
+      "1.0": 301.2,
+      "1.25": 323.4,
+      "1.5": 345.6
+    },
+    "plus_battery_bank|heat_follows_sun=True": {
+      "0.0": 269.2,
+      "1.0": 285.7,
+      "1.25": 302.6,
+      "1.5": 320.6
+    },
+    "plus_second_radiator|heat_follows_sun=False": {
+      "0.0": 255.3,
+      "1.0": 284.1,
+      "1.25": 296.9,
+      "1.5": 314.0
+    },
+    "plus_second_radiator|heat_follows_sun=True": {
+      "0.0": 255.3,
+      "1.0": 280.0,
+      "1.25": 284.4,
+      "1.5": 294.7
+    }
+  },
+  "revenue_estimate_unverified": {
+    "formula": "nameplate 840 kW x LEO coupling 0.62 x sunlit 0.66 x 8.64 h x duty (physics.md s5); optionally x power_beam_efficiency 0.82",
+    "mwh_per_tick_duty_1": 2.97,
+    "mwh_per_tick_duty_1_x0.82": 2.44,
+    "usd_per_tick_at_476_per_mwh": [
+      1159,
+      1414
+    ],
+    "payback_ticks_on_import_cost": [
+      127,
+      154
+    ]
+  },
+  "verdict": {
+    "one_radiator_enough": "Yes in the surrogate: 258 kW capacity (radiator 180 + transmitters 2x36 + frame 6) vs 139 kW heat at duty 1.0; bus equilibrium ~301 K (heat not reduced in eclipse) or ~285 K (heat follows sunlight). Duty 1.5 reaches ~345 K, the top of the nominal band. On a single coolant loop (other loop lost) duty 1.0 sits at ~317 K.",
+    "battery_bank": "Does not fit: 11.6 t + 2.0 t = 13.6 t > 13.5 t limit. Not needed anyway: frame 50 kWh + 2x60 kWh transmitter storage already on board, bus draw is ~30 kW, and the zero-duty eclipse-averaged bus floor is ~264 K so no heater energy is needed. If mass is freed later, a battery adds 850 kWh, $16k, +2 kW heat.",
+    "second_radiator": "Fits (12.6 t, $188k) and drops duty-1.0 equilibrium to ~284 K; only worth it to run duty 1.5 or to keep margin on a single loop. Not recommended for v1."
+  }
+}

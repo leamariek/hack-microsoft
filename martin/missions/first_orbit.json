@@ -1,0 +1,19 @@
+{
+  "mission_id": "first_orbit",
+  "attempt": 1,
+  "assembly_id": "asm_starter_lifter_1",
+  "hub": null,
+  "spot_node_id": null,
+  "skip_purchase": false,
+  "propellant": {
+    "stages": [
+      {"stage": 1, "type": "methalox", "tonnes": 410.0, "lox_fraction": 0.78, "fuel": "lch4"},
+      {"stage": 2, "type": "hydrolox", "tonnes": 110.0, "lox_fraction": 0.857, "fuel": "lh2"}
+    ]
+  },
+  "hitl": {"enabled": false, "blueprint_id": "bp_starter_lifter_mk1", "payload_mass_t": 0.0, "dispersion_seed": null},
+  "flight_software": {"name": "ascent_v1", "phase": "ascent", "source_path": "flight_sw/ascent_v1.py"},
+  "weather": {"max_wind_shear_ms": 25.0},
+  "launch": {"destination_node": "leo_return", "launch_azimuth_deg": 47.72, "cargo": null, "weather_override": false},
+  "max_receipt_wait_ticks": 8
+}

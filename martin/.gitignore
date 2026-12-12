@@ -1,0 +1,11 @@
+data/
+*.db
+*.db-wal
+*.db-shm
+.venv/
+.env
+logs/
+__pycache__/
+*.pyc
+*.zip
+.DS_Store
