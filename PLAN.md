@@ -1,51 +1,29 @@
-# Plan: Systems of Intelligence (Space Race), team of two
+# Plan: Star Fleet in Space Race
 
-Event: Durable Intelligence hackathon, Microsoft Mountain View, 2026-12-12. Site: https://mntnview-hack.durableintel.com/
+Event: Systems of Intelligence, Microsoft Mountain View, 2026-12-12. Site: https://mntnview-hack.durableintel.com/
 
 ## Goal
 
-An agent swarm runs a space company in the shared live sim: launch, reach orbit, return safely, then build an autonomous industry. Furthest swarm wins.
-
-## Clock
-
-| Time | Event |
-|---|---|
-| 9:30 | Check-in, Discord drop (credits, Durable token and starter repo) |
-| 10:30 | Match server URL, passcode, team tokens; register the company |
-| 3:00 PM | Judges walk the tables: logs, local test runs, flight code ready |
-| 4:30 PM | Finals, livestream; swarm must stay online (Azure, 1 replica) |
-
-## Rules that shape the build
-
-- Server keeps the last 16 ticks only: save the full stream locally from tick 0.
-- 1 tick per real second (8.64 simulated hours). Fast daemon for 1 s ticks, Claude Fable 5.2 every 15 to 60 s or on crash and RFP events.
-- Never commit tokens: `.mcp.json`, `.env` are gitignored.
-
-## Split
-
-| | Lea | Martin |
+| Gate | When | Proof |
 |---|---|---|
-| 10:30 to 11:30 | Register, WebSocket ingestor with SQLite WAL, deploy on Azure Container Apps | Local 0.5 s RK4 ascent simulator, VM linter, `ascent_v1` to LEO |
-| 11:30 to 2:00 | 1 s control loop, Claude Fable 5.2 triggers, Durable workflows | Lambert solver, FDIR, booster landing, safe return |
-| 2:00 to 3:00 | `/status` endpoint, JSON logs, decision log for judges | Off-Earth or reentry scripts, stage tuning |
-| After first orbit | Economy: tariffs, RFPs, first supply chain | Same |
+| Floor judging | 3:00 PM at the table | Agents with distinct jobs deciding without input, the guard refusing what breaks policy, a restart that repeats no order |
+| Finals | 4:30 PM | Net economic value: cash plus hardware in orbit (active off-Earth hardware counts 1.10 times) minus debt. The stack runs unattended |
 
-Critical path: ingestor first, then local sim passes 50 dispersion seeds, then HITL stand ($2,000), then fuel and launch.
+## Path
 
-## Repo layout
+| Step | Done when |
+|---|---|
+| Qualify the 3-stage vehicle for `meo_ring` or `geo_ring` | 50 local dispersion seeds pass, then one flight-stand pass, entry in `agents/swarm/qualified.json` |
+| Qualify the satellite's onboard program | autonomy-stand pass in `kessler_debris` and `orbital_conjunction` |
+| Executor takes orders | `ground/cycle.py` flies an order from `agents/swarm/orders/`, confirmed by receipts |
+| First earning satellite | income per tick above 0 in `python3 finance/track.py` |
+| Azure and Durable | one replica holds the single ingestor, journal rows mirrored to Durable |
 
-- `ground/`: ingestor, control loop, status endpoint (Lea)
-- `flight/`: simulator, onboard `step(telem, mem)` programs (Martin)
-- `agents/`: Claude and Durable agent code
-- `spacerace-docs/`: downloaded ICDs (gitignored, fetched by the SDK quickstart script)
+## Roles
 
-## Setup checklist
+| | Owns |
+|---|---|
+| Lea | Policy envelope, keys, Azure login, ground segment and agent swarm |
+| Martin | Flight software, local twin, debris monitor |
 
-- [x] Repo `leamariek/hack-microsoft` (private), Martin invited
-- [x] `.gitignore` for secrets and match data
-- [ ] Martin accepts the invite
-- [ ] Both in the event Discord
-- [ ] Credit codes at 9:30 check-in
-- [ ] Azure CLI installed and logged in (Lea)
-- [ ] 10:30: register, token into `.env` and `.mcp.json`, `claude mcp add spacerace`
-- [ ] Run `$SPACERACE_API_URL/sdk/quickstart.sh` to fetch `spacerace-docs/`
+State, services and rules: `README.md`.
