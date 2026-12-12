@@ -53,6 +53,9 @@ LAUNCH_CYCLE = [
          note="UNVERIFIED receipt text. A spent stage left at leo_return overheated and shattered at ticks 1121 and 1164."),
 ]
 
+# Step workflows by name. Other modules register theirs here (agents/swarm/durable.py adds the mission workflow).
+STEPS = {"launch_cycle": LAUNCH_CYCLE}
+
 # Satellite-watch thresholds (README Phase 3 facts: health fell 0.98 to 0.82 in 75 ticks; 395 K meltdown).
 WATCH = {"temp_alert_k": 360.0, "health_drop": 0.05, "health_window_pulses": 20, "missing_pulses": 3, "min_power_ratio": 0.8, "min_health": 0.85}
 
@@ -174,8 +177,19 @@ class Engine:
         self.j.log(iid, st["last_tick"], "started", {"params": st["params"], "epoch": ep}, f"{iid}:started")
         self._skip(st); self.j.save(st); return st
 
+    def start(self, iid: str, wf: str, params: dict | None = None) -> dict:
+        """Start any registered step workflow (see STEPS). Idempotent: an existing instance is returned as it is."""
+        if self.j.get(iid):
+            return self.j.get(iid)
+        ep = self.s.epoch()
+        st = {"id": iid, "wf": wf, "params": params or {}, "step_index": 0, "phase": "pending", "status": "running",
+              "reason": None, "epoch": ep, "cursor_seq": self.s.head_seq(ep), "sent_tick": None, "last_tick": self.s.now()}
+        self.j.log(iid, st["last_tick"], "started", {"wf": wf, "params": st["params"], "epoch": ep}, f"{iid}:started")
+        self._skip(st); self.j.save(st); return st
+
     def _step(self, st):
-        return LAUNCH_CYCLE[st["step_index"]] if st["step_index"] < len(LAUNCH_CYCLE) else None
+        steps = STEPS.get(st["wf"], LAUNCH_CYCLE)
+        return steps[st["step_index"]] if st["step_index"] < len(steps) else None
 
     def _skip(self, st):
         while (s := self._step(st)) and s.param and not st["params"].get(s.param, True):

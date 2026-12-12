@@ -44,7 +44,7 @@ def check_mission(order: dict, facts: dict, policy: dict | None = None, qualifie
         if not v or node not in v.get("to", []):
             return "held", f"vehicle {order.get('vehicle')} is not qualified for {node}: flight-software agent must qualify it first"
     need = set(p.get("required_autonomy_scenarios", []))
-    if need and not any(need <= set(sc) for sc in q.get("autonomy", {}).values()):
+    if need and not any(need <= set(sc.get("scenarios", sc) if isinstance(sc, dict) else sc) for sc in q.get("autonomy", {}).values()):
         return "held", "no onboard program has passed the autonomy stand in: " + ", ".join(sorted(need))
     return "accepted", "all policy checks passed"
 
@@ -66,3 +66,23 @@ def apply_policy_change(change: dict) -> None:
     p = load("policy.json")
     p[change["param"]] = change["value"]
     (HERE / "policy.json").write_text(json.dumps(p, indent=2) + "\n")
+
+
+ASSET_ACTIONS = {"set_policy", "repair_assembly", "bind_site_autonomy"}  # zero cash, reversible
+
+
+def check_asset_action(action: dict, asset_ids: set, qualified: dict | None = None) -> tuple[str, str]:
+    """A steward's proposal for its own asset. Anything that spends, moves or destroys hardware goes up to the planner."""
+    q = qualified or load("qualified.json")
+    kind = action.get("kind")
+    if kind == "none":
+        return "n/a", "no action"
+    if action.get("assembly_id") not in asset_ids:
+        return "rejected", "asset is not in our fleet"
+    if kind not in ASSET_ACTIONS:
+        return "held", f"{kind} is outside a steward's authority: goes to the mission planner"
+    if kind == "set_policy" and not 0.0 <= float(action.get("duty_cycle", 0)) <= 1.5:
+        return "rejected", "duty_cycle outside 0 to 1.5"
+    if kind == "bind_site_autonomy" and action.get("program") not in q.get("autonomy", {}):
+        return "rejected", f"program {action.get('program')!r} has not passed the autonomy stand"
+    return "accepted", "inside steward authority"

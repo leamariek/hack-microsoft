@@ -17,33 +17,38 @@ Reading map for every person and agent working here. Live numbers: `python3 fina
 1. Qualify the 3-stage vehicle in `astro/highorbit/vehicle_specs.json`: local twin, 50 dispersion seeds saved as a file, then the paid flight stand.
 2. Pass the autonomy stand in `kessler_debris` and `orbital_conjunction` with the satellite's onboard program, and record it in `agents/swarm/qualified.json`.
 3. Make `ground/cycle.py` execute the orders the guard writes to `agents/swarm/orders/`.
-4. Move the services to Azure with one replica, and mirror the workflow journal to Durable.
+4. Put the Durable endpoint and token into `.env` and run `python3 agents/durable/run.py probe` to confirm the wire format.
+5. Move the services to Azure with one replica.
 
 ## What runs (tmux session `fleet`)
 
 | Window | Process | Job |
 |---|---|---|
 | `ingestor` | `ground/ingestor.py` | The only stream reader. Stores every packet in `ground/match.db`, keyed by `(stream_epoch, seq)` |
-| `swarm` | `agents/swarm/swarm.py run` | Five agents decide on triggers from our database. Stop: `touch agents/swarm/STOP` |
+| `swarm` | `agents/swarm/swarm.py run` | The direction agents decide on triggers from our database. Stop: `touch agents/swarm/STOP` |
 | `status` | `ground/status.py --port 1212` | Read-only status with the swarm's decision log |
 | `keeper` | `ops/keeper.py` | Repairs any satellite below 0.90 health. Stop: `touch ops/STOP` |
 
-## Agent swarm (`agents/swarm/`)
+## Agent team (`agents/swarm/`)
 
 Agents propose, the guard enforces, the executor sends. No agent sends a game action.
 
-| Agent | Trigger | Output |
-|---|---|---|
-| Sentinel | every 40 ticks | go, hold or no-go per orbital node, market note |
-| Post-mortem | new loss events | cause, timeline, rule changes |
-| Treasurer | every 100 ticks | spend verdict inside the envelope |
-| Mission planner | sentinel and treasurer current | mission order or hold |
-| Flight software | planner needs a qualification | qualification plan |
+| Layer | Agent | Model | Trigger | Output |
+|---|---|---|---|---|
+| Direction | Sentinel | Fable 5.2 | every 40 ticks | go, hold or no-go per orbital node, market note |
+| Direction | Post-mortem | Fable 5.2 | new loss events | cause, timeline, rule changes |
+| Direction | Treasurer | Fable 5.2 | every 100 ticks | spend verdict inside the envelope |
+| Direction | Mission planner | Fable 5.2 | sentinel and treasurer current | mission order or hold |
+| Engineering | Flight software | Opus 5.5, Claude Code subagent | planner needs a qualification | qualified vehicle with evidence |
+| Operations | Steward, one per asset | Sonnet 5.5 | first sight, state change, fault, heartbeat | policy, repair or autonomy proposal for its own asset |
 
 - `guard.py`: deterministic checks against `policy.json` and `qualified.json`. Accepted orders land in `orders/`.
-- `llm.py`: Claude Fable 5.2 with a JSON schema per decision. Without credentials each agent falls back to its rule and says so.
-- `store.py`: decision log in `swarm.db`. One key decides once, so a restart never repeats a decision.
-- Tests: `python3 -m unittest agents/swarm/test_swarm.py`.
+- `llm.py`: one Claude call per decision with a JSON schema. Without credentials each agent falls back to its rule and says so.
+- `store.py`: decision log in `swarm.db`. One key decides once.
+- `pool.py`: the steward pool. Hundreds of stewards in one process, 20 model calls at a time. Switch on with `SWARM_STEWARDS=1`.
+- `durable.py`: every mission, asset and agent decision is a journaled workflow in `journal.db`. A mission step completes only on its receipt, an agent decision runs exactly once across restarts, and rows mirror to the Durable Intelligence API once `DURABLE_API_URL` and `DURABLE_API_TOKEN` are in `.env`.
+- Flight-software agent: `.claude/agents/flight-software.md` with the skill `.claude/skills/qualify-vehicle/`, started headless by `fs_runner.py` when `SWARM_AGENT_EFFORT` is set. Its only paid call is `stand.py`, which enforces the stand budget and writes `qualified.json`.
+- Tests: `python3 -m unittest agents/swarm/test_swarm.py agents/swarm/test_pool_durable.py`.
 
 ## Policy (Lea's envelope, `agents/swarm/policy.json`)
 

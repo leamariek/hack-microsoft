@@ -46,17 +46,21 @@ def available() -> tuple[bool, str]:
     return True, ""
 
 
-def ask(system: str, payload: dict, schema: dict, max_tokens: int = 4000) -> dict | None:
+def ask(system: str, payload: dict, schema: dict, max_tokens: int = 4000, model: str | None = None,
+        effort: str | None = "env") -> dict | None:
     """Returns {"data", "model", "latency_ms", "usage"} or {"error"} or None when no credentials exist."""
     ok, why = available()
     if not ok:
         return None
     import anthropic
-    model = os.environ.get("ANTHROPIC_MODEL", MODEL_DEFAULT)
+    model = model or os.environ.get("ANTHROPIC_MODEL", MODEL_DEFAULT)
+    oc = {"format": {"type": "json_schema", "schema": schema}}
+    if effort == "env":
+        effort = os.environ.get("SWARM_EFFORT", "medium")
+    if effort:  # None leaves the model's own default
+        oc["effort"] = effort
     kwargs = dict(model=model, max_tokens=max_tokens, system=system,
-                  messages=[{"role": "user", "content": json.dumps(payload, default=str)}],
-                  output_config={"effort": os.environ.get("SWARM_EFFORT", "medium"),
-                                 "format": {"type": "json_schema", "schema": schema}})
+                  messages=[{"role": "user", "content": json.dumps(payload, default=str)}], output_config=oc)
     t0 = time.time()
     try:
         try:  # refusal fallback: the API reruns a declined request on a fallback model inside the same call

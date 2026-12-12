@@ -2,3 +2,5 @@ swarm.db*
 status.json
 STOP
 __pycache__/
+runs/
+journal.db*

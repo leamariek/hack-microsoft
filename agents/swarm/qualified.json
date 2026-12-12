@@ -16,6 +16,22 @@
     }
   },
   "stand_runs_used": 0,
-  "autonomy": {},
-  "_note_autonomy": "program name -> scenarios passed on the paid autonomy stand. The guard needs one program that covers every scenario in policy.required_autonomy_scenarios."
+  "autonomy": {
+    "step_site_v5": {
+      "file": "payload/survive/step_site_v5.py",
+      "scenarios": [
+        "kessler_debris",
+        "orbital_conjunction",
+        "high_heat",
+        "cme_storm"
+      ],
+      "evidence": [
+        "payload/survive/s2_kessler_v5.json",
+        "payload/survive/s3_conjunction_v5.json",
+        "payload/survive/s4_high_heat_v5.json",
+        "payload/survive/s5_cme_v5.json"
+      ]
+    }
+  },
+  "_note_autonomy": "program -> scenarios it survived on the paid autonomy stand, with the saved responses."
 }
