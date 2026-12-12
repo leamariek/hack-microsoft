@@ -100,3 +100,25 @@ See `debris/README_FOR_LEA.md`. `python -m debris.monitor` (free GET /v1/catalog
 (safer nodes + `launch_transit` JSON, sends nothing), `site_sw/debris_guard.py` (generic evade +
 repair step_site), `site_sw/powersat_v2.py` (powersat_v1 + guard), `python -m debris.site_actions`
 (prints upload/bind/test-stand bodies), `python -m tests.test_debris` (offline).
+
+## Ops portal (`portal/`)
+
+Read-only monitoring page for Martin and Lea: fleet health, wear between repairs, repair parts,
+replace-vs-repair, coolant leaks, component and launch risk, weather, debris, money. It reads only
+`data/stream.db` and `data/debris.db` (mode=ro) plus the static docs; it never calls the game server.
+
+```bash
+.venv/bin/python -m tests.test_portal                                    # PASS lines
+PYTHONPATH=. .venv/bin/python -m portal.analysis                         # verdicts in the terminal
+PYTHONPATH=. .venv/bin/python -m portal.publish --once --out portal/public/state.json
+tmux new-session -d -s sr-portal 'PYTHONPATH=. .venv/bin/python -m portal.publish --out portal/public/state.json'
+tmux new-session -d -s portal-web 'cd portal/public && python3 -m http.server 8790 --bind 127.0.0.1'
+open http://127.0.0.1:8790/
+.venv/bin/python portal/shoot.py http://127.0.0.1:8790/ portal/shots    # headless screenshots, 1280x900 and 390x844
+```
+
+Vercel: `portal/deploy.sh` (needs `npx vercel login` first; creates project spacerace-ops, sets
+SITE_PASSWORD and PUBLISH_SECRET, Blob store, deploys). Then publish with
+`PYTHONPATH=. .venv/bin/python -m portal.publish --vercel https://<deployment-url>`.
+The twin Monte Carlo result is cached in `portal/cache/` and reruns only when the twin, the flight
+script, analysis.py or the coarse wind distribution changes.

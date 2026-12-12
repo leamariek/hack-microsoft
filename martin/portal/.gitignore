@@ -1,0 +1,10 @@
+.publish_secret
+.vercel/
+node_modules/
+cache/
+shots/
+public/state.json
+public/*.tmp
+__pycache__/
+.vercel
+.env*

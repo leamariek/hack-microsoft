@@ -1,0 +1,132 @@
+{
+  "source": "data/stream.db (read-only)",
+  "generated_at": 1797110072.494577,
+  "packets_columns": [
+    "stream_epoch",
+    "seq",
+    "tick",
+    "kind",
+    "data",
+    "source",
+    "received_at"
+  ],
+  "json_keys": {
+    "telemetry_pulse": [
+      "assemblies",
+      "beamed_power_revenue_usd",
+      "cash",
+      "command_queue_len",
+      "credit_debt",
+      "home_spaceport_id",
+      "home_weather",
+      "in_transit_count",
+      "orbital_compute_revenue_usd",
+      "tick"
+    ],
+    "action_receipt": [
+      "created_id",
+      "ok",
+      "summary",
+      "tick"
+    ],
+    "event": [
+      "category",
+      "company_id",
+      "message",
+      "severity",
+      "tick"
+    ],
+    "flight_playback": [
+      "achieved_apoapsis_m",
+      "achieved_periapsis_m",
+      "assembly_id",
+      "assembly_label",
+      "body_id",
+      "booster_pad_error_m",
+      "booster_recovered",
+      "booster_telemetry",
+      "booster_touchdown_ms",
+      "company_id",
+      "company_name",
+      "delta_v_expended_ms",
+      "diagnostic",
+      "events",
+      "flight_time_s",
+      "from_node",
+      "id",
+      "outcome",
+      "peak_g_load",
+      "peak_heat_wm2",
+      "peak_mach",
+      "peak_q_pa",
+      "phase",
+      "propellant_remaining_t",
+      "propellant_used_t",
+      "telemetry",
+      "tick",
+      "to_node",
+      "touchdown_speed_ms"
+    ],
+    "assay_discovery": [
+      "direct_survey",
+      "discovered_quirk",
+      "node_id",
+      "revealed_deposits",
+      "survey_level"
+    ],
+    "dm_received": [
+      "body",
+      "id",
+      "recipient_id",
+      "sender_id",
+      "tick",
+      "topic"
+    ]
+  },
+  "assemblies_keys": [
+    "assembly_id",
+    "battery_kwh",
+    "bus_temp_k",
+    "fuel_t",
+    "has_fault",
+    "health",
+    "in_transit",
+    "label",
+    "link_tier",
+    "node_id",
+    "power_ratio"
+  ],
+  "home_weather_keys": [
+    "clearance",
+    "cloud_cover",
+    "lightning_risk",
+    "next_clear_eta_ticks",
+    "spaceport_id",
+    "wind_shear_ms"
+  ],
+  "receipt_patterns": {
+    "built": "^built '[^']+' \\([A-Za-z0-9_\\-]+\\) at [A-Za-z0-9_\\-]+ for \\$-?[0-9][0-9,]*(?:\\.[0-9]+)?$",
+    "packed_kit": "^packed payload kit '[^']+' \\([A-Za-z0-9_\\-]+, blueprint [A-Za-z0-9_\\-]+, -?[0-9][0-9,]*(?:\\.[0-9]+)?t\\) at [A-Za-z0-9_\\-]+ for \\$-?[0-9][0-9,]*(?:\\.[0-9]+)?$",
+    "bought": "^bought -?[0-9][0-9,]*(?:\\.[0-9]+)?t [A-Za-z0-9_\\-]+ at [A-Za-z0-9_\\-]+ for \\$-?[0-9][0-9,]*(?:\\.[0-9]+)? \\(\\$-?[0-9][0-9,]*(?:\\.[0-9]+)?/t\\)$",
+    "refueled": "^refueled [A-Za-z0-9_\\-]+ at [A-Za-z0-9_\\-]+: onboard now -?[0-9][0-9,]*(?:\\.[0-9]+)?t total \\(LOX -?[0-9][0-9,]*(?:\\.[0-9]+)?, LH2 -?[0-9][0-9,]*(?:\\.[0-9]+)?, LCH4 -?[0-9][0-9,]*(?:\\.[0-9]+)?, RP1 -?[0-9][0-9,]*(?:\\.[0-9]+)?, Xe -?[0-9][0-9,]*(?:\\.[0-9]+)?\\) / -?[0-9][0-9,]*(?:\\.[0-9]+)?t cap$",
+    "bound_gnc": "^bound Ascent GNC '[^']+' \\([A-Za-z0-9_\\-]+\\) to [A-Za-z0-9_\\-]+$",
+    "orbit_achieved": "^ORBIT ACHIEVED \\([A-Za-z0-9_\\-]+\\): Orbit achieved at T\\+-?[0-9][0-9,]*(?:\\.[0-9]+)?s: -?[0-9][0-9,]*(?:\\.[0-9]+)? x -?[0-9][0-9,]*(?:\\.[0-9]+)? km \\(Max-Q -?[0-9][0-9,]*(?:\\.[0-9]+)? kPa, peak -?[0-9][0-9,]*(?:\\.[0-9]+)?g, Δv -?[0-9][0-9,]*(?:\\.[0-9]+)? m/s\\) \\| az=-?[0-9][0-9,]*(?:\\.[0-9]+)?°, inc=-?[0-9][0-9,]*(?:\\.[0-9]+)?° \\(plane-change Δv=-?[0-9][0-9,]*(?:\\.[0-9]+)? m/s\\) \\| payload -?[0-9][0-9,]*(?:\\.[0-9]+)?t, fuel rem -?[0-9][0-9,]*(?:\\.[0-9]+)?t$",
+    "deployed_kit": "^deployed kit [A-Za-z0-9_\\-]+ as '[^']+' \\([A-Za-z0-9_\\-]+\\) at [A-Za-z0-9_\\-]+$",
+    "scrapped": "^scrapped '[^']+' \\([A-Za-z0-9_\\-]+\\) at [A-Za-z0-9_\\-]+ -> \\+-?[0-9][0-9,]*(?:\\.[0-9]+)?t metals, \\+-?[0-9][0-9,]*(?:\\.[0-9]+)?t structural_parts$",
+    "bound_autonomy": "^bound Edge Site Autonomy '[^']+' \\([A-Za-z0-9_\\-]+\\) to [A-Za-z0-9_\\-]+ \\(-?[0-9][0-9,]*(?:\\.[0-9]+)?-lag local control active\\)$",
+    "updated_policy": "^updated policy on [A-Za-z0-9_\\-]+$",
+    "robotic_repair": "^robotic repair restored [A-Za-z0-9_\\-]+ to -?[0-9][0-9,]*(?:\\.[0-9]+)?% \\(\\+-?[0-9][0-9,]*(?:\\.[0-9]+)?%, -?[0-9][0-9,]*(?:\\.[0-9]+)? kWh, -?[0-9][0-9,]*(?:\\.[0-9]+)?t parts\\)$",
+    "compiled_uploaded": "^compiled & uploaded (?:Edge Site Autonomy|Ascent flight software) '[^']+' \\([A-Za-z0-9_\\-]+\\)$",
+    "registered_blueprint": "^registered blueprint '[^']+' \\([A-Za-z0-9_\\-]+\\)$",
+    "designed_vehicle": "^designed parametric vehicle '[^']+' \\([A-Za-z0-9_\\-]+, [^)]*\\)$",
+    "repacked": "^repacked '[^']+' \\([A-Za-z0-9_\\-]+\\) into kit [A-Za-z0-9_\\-]+ \\(-?[0-9][0-9,]*(?:\\.[0-9]+)?t\\) at [A-Za-z0-9_\\-]+$",
+    "sent_comms": "^sent comms message [A-Za-z0-9_\\-]+$",
+    "proposed_p2p": "^proposed P2P contract [A-Za-z0-9_\\-]+ to [A-Za-z0-9_\\-]+ \\(\\$-?[0-9][0-9,]*(?:\\.[0-9]+)?\\)$",
+    "fail_unknown_assembly": "^unknown assembly '[A-Za-z0-9_\\-]+'$",
+    "fail_catastrophic": "^[A-Za-z0-9_\\-]+ suffered catastrophic structural failure \\(health <= -?[0-9][0-9,]*(?:\\.[0-9]+)?%\\) and cannot be field-repaired$",
+    "fail_repair_parts": "^off-Earth robotic repair at '[A-Za-z0-9_\\-]+' requires -?[0-9][0-9,]*(?:\\.[0-9]+)?t structural_parts \\(have -?[0-9][0-9,]*(?:\\.[0-9]+)?t\\) \\+ -?[0-9][0-9,]*(?:\\.[0-9]+)?t avionics \\(have -?[0-9][0-9,]*(?:\\.[0-9]+)?t\\)$",
+    "fail_repair_capability": "^off-Earth repair at '[A-Za-z0-9_\\-]+' requires co-located robotic capability \\(Fabricator, ShipyardCore, or FrameMobile rover\\)$",
+    "fail_spot_offearth": "^NPC spot market operates strictly on Earth surface spaceports .* at off-Earth node '[A-Za-z0-9_\\-]+', trade peer-to-peer via post_market_order, buy_depot_fuel, or propose_p2p_contract!$",
+    "fail_shipyard": "^blueprint '[^']+' requires Vacuum Orbital Shipyard assembly \\(use_local_fabrication=true .*\\)$"
+  }
+}

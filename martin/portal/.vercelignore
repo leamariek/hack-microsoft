@@ -1,0 +1,6 @@
+public/state.json
+cache/
+shots/
+.publish_secret
+*.py
+__pycache__/

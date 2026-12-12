@@ -1,0 +1,55 @@
+#cloud-config
+# Star Fleet ground segment VM: installs the code from the public repo and prepares systemd units.
+# No secrets here. The game token and publish secret are copied in afterwards by finish_on_vm.sh.
+package_update: true
+packages: [git, python3-venv, python3-pip, tmux, sqlite3]
+write_files:
+  - path: /etc/systemd/system/sr-ingest.service
+    content: |
+      [Unit]
+      Description=Space Race stream ingestor
+      After=network-online.target
+      ConditionPathExists=/home/azureuser/spacerace/.env
+      [Service]
+      User=azureuser
+      WorkingDirectory=/home/azureuser/spacerace
+      ExecStart=/home/azureuser/spacerace/.venv/bin/python -m ingestor.ingest
+      Environment=PYTHONPATH=/home/azureuser/spacerace
+      Restart=always
+      RestartSec=3
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/sr-portal.service
+    content: |
+      [Unit]
+      Description=Star Fleet portal publisher
+      After=sr-ingest.service
+      ConditionPathExists=/home/azureuser/spacerace/portal/.publish_secret
+      [Service]
+      User=azureuser
+      WorkingDirectory=/home/azureuser/spacerace
+      ExecStart=/home/azureuser/spacerace/.venv/bin/python -m portal.publish --vercel https://spacerace-ops.vercel.app --every 30
+      Environment=PYTHONPATH=/home/azureuser/spacerace
+      Restart=always
+      RestartSec=5
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/sr-swarm.service
+    content: |
+      [Unit]
+      Description=Star Fleet swarm (DRY RUN: logs decisions, sends nothing)
+      After=sr-ingest.service
+      ConditionPathExists=/home/azureuser/spacerace/.env
+      [Service]
+      User=azureuser
+      WorkingDirectory=/home/azureuser/spacerace
+      ExecStart=/home/azureuser/spacerace/.venv/bin/python -m swarm.run --live --ticks 100000 --loop
+      Environment=PYTHONPATH=/home/azureuser/spacerace
+      Restart=on-failure
+      RestartSec=10
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [ bash, -lc, "sudo -u azureuser git clone https://github.com/CavalPinarello/spacerace-ground-segment.git /home/azureuser/spacerace" ]
+  - [ bash, -lc, "cd /home/azureuser/spacerace && sudo -u azureuser python3 -m venv .venv && sudo -u azureuser .venv/bin/pip install -q -r requirements.txt numpy" ]
+  - [ bash, -lc, "sudo -u azureuser mkdir -p /home/azureuser/spacerace/data /home/azureuser/spacerace/logs && systemctl daemon-reload" ]

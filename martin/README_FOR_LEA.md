@@ -53,3 +53,16 @@ See `debris/README_FOR_LEA.md`. Short version:
 - `python -m debris.advisor --assembly <id>` ranks safer orbits and prints the `launch_transit` action for you to send by hand. It sends nothing.
 - `site_sw/debris_guard.py` is a generic `step_site` that evades on high risk or a sudden debris jump. It does not handle heat, coolant or latch-ups, so do not bind it alone to something that needs those. `site_sw/powersat_v2.py` has both.
 - `python -m debris.site_actions` prints the upload, bind and test-stand request bodies.
+
+## Run the swarm (sandbox first, nothing real is sent)
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt numpy
+PYTHONPATH=. .venv/bin/python -m tests.test_swarm                    # 85 checks, about 11 seconds
+PYTHONPATH=. .venv/bin/python -m swarm.run --scenario nominal --budget 100000 --scale auto --ticks 1500 --seed 1
+open handoff/swarm_log_demo.html                                      # decision log page (swarm/logs/*.html after each run)
+PYTHONPATH=. .venv/bin/python -m swarm.analysis --seeds 12            # ablation study: what each agent contributes
+```
+
+Read `swarm/RESULTS.md` first. The swarm sends nothing to the real game unless you pass `--live --max-spend-usd N`, and even then the governor enforces the cap, a cash floor, vetoes and a `swarm/STOP` kill switch. `--live` alone is a dry run that only logs.
+Always start programs from the repo root (never from inside `swarm/`).

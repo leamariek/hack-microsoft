@@ -1,0 +1,10 @@
+{
+  "name": "spacerace-ops",
+  "private": true,
+  "type": "module",
+  "description": "Star Fleet internal ops portal: static page + 2 functions + password middleware",
+  "dependencies": {
+    "@vercel/blob": "^1.0.0",
+    "@vercel/functions": "^2.0.0"
+  }
+}

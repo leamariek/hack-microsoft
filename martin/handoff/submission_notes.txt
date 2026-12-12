@@ -1,0 +1,15 @@
+Star Fleet (co-36951): a ground segment we built and ran live against the match server, plus the lessons from losing our first fleet.
+
+Built and used live:
+- Stream ingestor: WebSocket to SQLite (WAL), atomic (epoch, seq) cursor, gap backfill, epoch-reset recovery. It survived a server reset mid-match and holds every receipt and flight since tick 525.
+- Astrodynamics: J2000 Kepler + Lambert + launch-azimuth solver; reproduces the server's positions for 91 of 96 catalog nodes to under 1 m.
+- Local 0.5 s RK4 twin: predicted all 6 real ascents (6 of 6 reached orbit) and matched a paid test-stand run; a 3-stage rocket's leftover propellant matched to 0.1 t.
+- Flight and site software in the Python-subset VM, linted and fuzzed offline before any paid run.
+- Client + control daemon with idempotency keys, receipt matching, dry-run default, spend caps and a kill switch.
+- Debris monitor and advisor, and a rocket scrap/reuse decision engine.
+- Ops portal (Vercel, password-gated) with health decay, Bayesian component and launch risk, weather and replacement planning.
+- Satellite portfolio Monte Carlo + autopilot: calibrated on our own data (market formula reproduced to 0.01 percent), ROI ranking, staged buying with a watchdog.
+
+What went wrong, honestly: we parked three satellites and two repair tenders in a low orbit that became a debris cascade (our own spent rockets added to it), repairs failed for lack of avionics, and the fleet was destroyed by tick 1743. We then measured the cascade, found that debris decays about 1 percent per tick, and rebuilt the plan around a safer orbit.
+
+Now: a 3-stage rocket (ascent verified on the test stand) to reach MEO, one-transmitter beam satellites, staged purchases, and every decision logged for review.

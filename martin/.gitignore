@@ -9,3 +9,4 @@ __pycache__/
 *.pyc
 *.zip
 .DS_Store
+competitors/.banjo_key

@@ -1,0 +1,38 @@
+{
+ "orbit": "meo_ring",
+ "sat": "beam1",
+ "n_sats": 10,
+ "delivery": "meo_m3",
+ "tenders": 1,
+ "tender_first": false,
+ "start_tick": 0,
+ "launch_gap": 15,
+ "cash_floor": 500000.0,
+ "credit_max": 0.0,
+ "stop_rule": false,
+ "hurdle": 1.0,
+ "name": "",
+ "plan_id": "ap1",
+ "kit_usd": 103230.0,
+ "blueprint": "beam_sat_1t",
+ "tender_blueprint": "repair_tender_mk1",
+ "delivery_detail": {
+  "name": "meo_m3",
+  "available": true,
+  "cost_mult": 0.0,
+  "success_p": 0.85,
+  "payload_t": 10.1,
+  "lead_ticks": 20,
+  "flight_abs_usd": 583000,
+  "min_gap_ticks": 16,
+  "spare_cargo_t": 0.0
+ },
+ "expected": {
+  "nev_mean": 21387583.986960594,
+  "p_loss": 0.086,
+  "profit_mean": 18240250.42696059,
+  "payback_ticks_median": 1072.0
+ },
+ "assumed_rev_per_sat_tick": 750,
+ "assumed_wear_per_tick": 9.455632895071459e-05
+}

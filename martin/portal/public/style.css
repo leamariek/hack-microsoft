@@ -1,0 +1,80 @@
+:root {
+  --ink: #14181f;
+  --muted: #4d5663;
+  --line: #c9ced6;
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --blue: #1f5fbf;
+  --green: #1b7a3a;
+  --amber: #9a5b00;
+  --red: #b3261e;
+  --purple: #6b3fa0;
+}
+* { box-sizing: border-box; }
+html { font-size: 17px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+.top {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem 1rem;
+  justify-content: space-between; align-items: center; padding: .6rem 1rem;
+  background: #fff; border-bottom: 2px solid var(--ink);
+}
+.brand { font-weight: 700; font-size: 1.1rem; }
+.muted { color: var(--muted); font-weight: 400; }
+.fresh { font-weight: 600; padding: .2rem .6rem; border-radius: 4px; background: #e6f2ea; color: var(--green); }
+.fresh.stale { background: var(--red); color: #fff; }
+main { max-width: 1180px; margin: 0 auto; padding: 1rem; }
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-bottom: 1rem; }
+.strip div {
+  background: #fff; border: 2px solid var(--ink); border-left-width: 10px; border-radius: 6px;
+  padding: .8rem 1rem; font-size: 1.12rem; font-weight: 600;
+}
+.strip .lbl { display: block; font-size: .85rem; font-weight: 700; color: var(--muted); margin-bottom: .2rem; }
+.strip .s0 { border-left-color: var(--blue); }
+.strip .s1 { border-left-color: var(--amber); }
+.strip .s2 { border-left-color: var(--green); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+h2 { margin: 0 0 .3rem; font-size: 1.3rem; }
+h3 { margin: 1rem 0 .3rem; font-size: 1.05rem; }
+.verdict { font-size: 1.08rem; font-weight: 600; margin: .2rem 0 .5rem; }
+.howto { font-size: .92rem; color: var(--muted); margin: 0 0 .7rem; }
+.actions { margin: 0; padding-left: 1.4rem; }
+.actions li { margin: .35rem 0; }
+.actions .u0, .actions .u1, .actions .u2 { font-weight: 700; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: .7rem .8rem; }
+.card h3 { margin: 0 0 .3rem; }
+.bar { height: 16px; background: #e3e6ea; border-radius: 3px; overflow: hidden; margin: .3rem 0; }
+.bar > span { display: block; height: 100%; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; font-size: .95rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; }
+.big { font-size: 1.5rem; font-weight: 700; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .7rem; margin: .5rem 0; }
+.num { border: 1px solid var(--line); border-radius: 6px; padding: .5rem .7rem; }
+.num .lbl { font-size: .85rem; color: var(--muted); display: block; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #eef0f3; font-weight: 700; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.chart { width: 100%; height: auto; display: block; margin: .3rem 0; }
+.chart text { font-size: 12px; fill: var(--muted); font-family: inherit; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .9rem; }
+.legend i { display: inline-block; width: 14px; height: 4px; margin-right: .3rem; vertical-align: middle; }
+.tag { display: inline-block; padding: 0 .45rem; border-radius: 3px; font-size: .85rem; font-weight: 700; }
+.t-ok { background: #e6f2ea; color: var(--green); }
+.t-warn { background: #fbefd9; color: var(--amber); }
+.t-bad { background: #f8e1df; color: var(--red); }
+ul.plain { margin: .3rem 0; padding-left: 1.2rem; }
+footer { font-size: .85rem; padding: 1rem 0 2rem; }
+@media (max-width: 760px) {
+  html { font-size: 16px; }
+  .strip { grid-template-columns: 1fr; }
+  main { padding: .6rem; }
+  .panel { padding: .8rem; }
+  th, td { padding: .3rem .35rem; }
+}
