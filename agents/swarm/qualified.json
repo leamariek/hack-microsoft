@@ -5,7 +5,7 @@
       "to": [
         "leo_return"
       ],
-      "evidence": "five flights, ticks 1419 to 1605"
+      "evidence": "agents/swarm/evidence/stand-bp_starter_lifter_mk1-1797112151.json"
     },
     "bp-38341": {
       "to": [
@@ -28,9 +28,16 @@
       "file": "martin/design/ascent_m3c.py",
       "sha256": "6200c9d6de0f5a6a9c47a417e3cd6f45fef741e37de43f7cee9b3b7aa5ef839f",
       "evidence": "agents/swarm/evidence/stand-bp-38341-1797110892.json"
+    },
+    "ascent_v1b": {
+      "phase": "ascent",
+      "vehicle": "bp_starter_lifter_mk1",
+      "file": "flight/ascent/ascent_v1b.py",
+      "sha256": "562744e18ca84919e1135eba3797f27139b69be83e6f4c5de407bc76ea935d4c",
+      "evidence": "agents/swarm/evidence/stand-bp_starter_lifter_mk1-1797112151.json"
     }
   },
-  "stand_runs_used": 2,
+  "stand_runs_used": 3,
   "autonomy": {
     "compute_sat_autonomy_v5": {
       "file": "payload/survive/step_site_v5.py",
